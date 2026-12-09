@@ -5,21 +5,23 @@ namespace Tests\Feature;
 use InvalidArgumentException;
 use Tests\TestCase;
 
+/**
+ * Modos central y local. Se revisa la pantalla de ingreso, que no requiere base de datos.
+ */
 class ModosTest extends TestCase
 {
     public function test_modo_local_muestra_el_centro(): void
     {
-        $this->get('/')
+        $this->get('/ingresar')
             ->assertOk()
-            ->assertSee('Centro de salud CS-TEST')
-            ->assertSee('modo local');
+            ->assertSee('Centro CS-TEST · modo local');
     }
 
     public function test_modo_central_muestra_el_servidor_central(): void
     {
         $this->conEntorno(['SALUD_MODO' => 'central']);
 
-        $this->get('/')
+        $this->get('/ingresar')
             ->assertOk()
             ->assertSee('Servidor central')
             ->assertDontSee('CS-TEST');

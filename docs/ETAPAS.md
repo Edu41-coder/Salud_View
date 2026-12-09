@@ -8,7 +8,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | # | Etapa | Resultado demostrable | Estado |
 |---|---|---|---|
 | 0 | Fundamentos | Laravel funcionando con estructura modular, modos central/local y mapa de datos | ✅ |
-| 1 | Núcleo y catálogos | Centros, servicios, personal, horarios, pacientes y usuarios con roles | ⬜ |
+| 1 | Núcleo y catálogos | Centros, servicios, personal, horarios, pacientes y usuarios con roles | ✅ |
 | 2 | Agenda y cupos | Cupos generados desde los horarios y repartidos por canal | ⬜ |
 | 3 | Ventanilla y cola local | **Centro atendiendo sin internet:** ticket, pantalla, llamado | ⬜ |
 | 4 | QR firmado | Cita con QR validada en ventanilla sin internet | ⬜ |
@@ -21,7 +21,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | Etapa | Dónde | Tablas |
 |---|---|---|
 | 0 | Laravel | Base `salud_view`; tablas internas (`users`, `sessions`, `jobs`, `cache`, `migrations`) |
-| 1 | Núcleo | `centros`, `servicios`, `personal`, `pacientes`, `roles`/permisos, `auditoria` |
+| 1 | Núcleo | `centros`, `servicios`, `centro_servicio`, `consultorios`, `personal`, `pacientes`, roles (spatie), `auditoria`; `users` ampliada |
 | 1 | Citas | `cit_horarios` |
 | 2 | Citas | `cit_cupos`, `cit_feriados`, `cit_bloqueos` |
 | 3 | Citas | `cit_citas`, `cit_turnos` |
@@ -54,7 +54,7 @@ Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita,
 - El `.htaccess` de la raíz impide que Apache sirva `.env` y el código fuente desde `htdocs`.
 - Por Apache en la subcarpeta `http://localhost/Salud_View/` Laravel responde 404: en desarrollo se usa `php artisan serve`; el VirtualHost que apunta a `public/` se documenta en la guía de instalación (Etapa 7).
 
-## Etapa 1 — Núcleo y catálogos
+## Etapa 1 — Núcleo y catálogos ✅
 
 **Objetivo:** los datos maestros compartidos por todos los módulos, más los horarios del módulo Citas.
 
@@ -66,6 +66,15 @@ Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita,
 - Seeders con un centro de ejemplo, 3 servicios, 4 médicos y 50 pacientes ficticios.
 
 **Terminado cuando:** un administrador de centro puede dar de alta un médico con su horario y registrar un paciente.
+
+**Resultado (2026-12-09):** 52 pruebas pasando, incluida la del flujo completo médico → horario → paciente. Decisiones tomadas:
+- **Ingreso por nombre de usuario**, no por email (no todo el personal tiene correo). Límite de 5 intentos por minuto; una cuenta desactivada se expulsa aunque tenga la sesión abierta. Sin recuperación de contraseña por correo: la restablece el administrador del centro.
+- **Roles con `spatie/laravel-permission`** (MIT). El administrador central gestiona centros, catálogo de servicios y cuentas de todos los centros; el administrador de un centro, solo los datos y cuentas de su centro, y no puede crear administradores centrales.
+- **Pacientes compartidos entre centros**: los buscan admisión, médicos y el administrador del centro; los registran admisión y el administrador. Sin búsqueda solo se listan los últimos registrados, nunca toda la población.
+- **Pacientes sin carnet** (niños, personas indocumentadas): reciben un código `SD-XXXX-XXXX`.
+- **Auditoría** de altas, ediciones y consultas de pacientes, guardando solo los nombres de los campos cambiados.
+- **Validación de horarios**: no se superponen para el mismo profesional ni el mismo consultorio (considerando la vigencia), y los cupos no superan las atenciones que caben en el horario.
+- **Datos de demostración** (`php artisan migrate:fresh --seed`, solo fuera de producción): centro CS-001 con 3 servicios, 4 consultorios, 4 profesionales con horario de lunes a viernes, 50 pacientes y cuentas `admin`, `admin.centro`, `ventanilla`, `pantalla`, `dra.mamani`, `dr.condori`, `dra.vargas`, `dr.choque` (contraseña `salud2026`).
 
 ## Etapa 2 — Agenda y cupos
 

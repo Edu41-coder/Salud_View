@@ -4,7 +4,7 @@ Sistema modular de gestión para centros de salud públicos de Bolivia (1er y 2d
 
 Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Módulos previstos: Historia Clínica y Farmacia.
 
-> Estado: en desarrollo, Etapa 0 (fundamentos). Plan completo en [docs/ETAPAS.md](docs/ETAPAS.md).
+> Estado: en desarrollo. Etapas 0 (fundamentos) y 1 (núcleo y catálogos) terminadas. Plan completo en [docs/ETAPAS.md](docs/ETAPAS.md).
 
 ## Principios
 
@@ -30,12 +30,22 @@ composer install
 npm install
 cp .env.example .env          # en PowerShell: copy .env.example .env
 php artisan key:generate
-php artisan migrate           # crea la base salud_view si no existe
+php artisan migrate:fresh --seed  # crea la base con datos de demostración
 npm run build
 php artisan serve             # http://localhost:8000
 ```
 
 Para desarrollar con recarga automática de estilos: `composer run dev`.
+
+Cuentas de demostración (contraseña `salud2026`, solo fuera de producción):
+
+| Usuario | Rol |
+|---|---|
+| `admin` | Administrador central |
+| `admin.centro` | Administrador del centro CS-001 |
+| `ventanilla` | Admisión |
+| `pantalla` | Pantalla de turnos |
+| `dra.mamani`, `dr.condori`, `dra.vargas`, `dr.choque` | Médicos |
 
 Pruebas (requieren la base `salud_view_test` en MariaDB):
 

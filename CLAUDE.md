@@ -22,7 +22,10 @@ Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er 
 - **Colas de trabajos:** driver `database` (no Redis).
 - **API de sincronización:** REST JSON, autenticación con Laravel Sanctum (un token por centro).
 - **QR:** generado con `chillerlan/php-qrcode` (MIT) en formato SVG (no requiere GD) y leído con un lector USB (que funciona como teclado) o con `html5-qrcode` (Apache-2.0) servido localmente.
-- **Pruebas:** PHPUnit, contra la base `salud_view_test` en MariaDB (no SQLite), para probar el mismo motor que en producción. `Tests\TestCase::conEntorno([...])` reinicia la aplicación con otras variables (p. ej. `SALUD_MODO=central`).
+- **Pruebas:** PHPUnit, contra la base `salud_view_test` en MariaDB (no SQLite), para probar el mismo motor que en producción. Helpers de `Tests\TestCase`:
+  - `usuarioCon(Rol::AdminCentro, $centro = null)` crea una cuenta con su rol (y su centro); requiere `RefreshDatabase`.
+  - `conEntorno([...])` reinicia la aplicación con otras variables (p. ej. `SALUD_MODO=central`). No lo combines con datos de `RefreshDatabase`: la aplicación nueva usa otra conexión.
+  - `tests/Feature/PantallasTest` abre todas las pantallas con los datos de demostración: agrega ahí cada pantalla nueva.
 
 ## Arquitectura modular
 
@@ -102,7 +105,7 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 
 ### Sincronización
 
-- Todas las tablas que se sincronizan usan **UUID v7** como clave primaria (`HasUuids`) y tienen `origen`, `actualizado_en` y `sincronizado_en`.
+- Todas las tablas que se sincronizan usan **UUID v7** como clave primaria (`HasUuids`) y las columnas `origen` y `sincronizado_en` (en la migración: `$table->sincronizable()`; en el modelo: trait `App\Models\Concerns\Sincronizable`, que llena `origen` y pone `sincronizado_en` en nulo en cada edición). La fecha de cambio es el `updated_at` de Laravel.
 - Cada cambio local se registra en `sync_outbox`; un job lo envía cuando hay internet y reintenta si falla.
 - El modo local descarga las citas futuras de su centro periódicamente y la noche anterior.
 - En los conflictos gana el dueño del registro (el que controla ese canal de cupo).
@@ -149,7 +152,13 @@ Reglas:
 - **Idioma:** los nombres del dominio, la interfaz, los comentarios y los mensajes de commit van en español (`Cita`, `Cupo`, `Turno`, `Paciente`, `Centro`). Lo propio de Laravel (`create`, `store`, `HasUuids`) se mantiene en inglés.
 - **Glosario:** *centro* = establecimiento de salud; *servicio* = especialidad o consultorio; *cupo* = espacio de atención en una agenda; *cita* = cupo asignado a un paciente; *turno* = número en la cola del día (p. ej. `A-015`); *ficha* = término popular para cita o turno (úsalo en la interfaz para el paciente).
 - **Estructura:** lógica de negocio en `Services/` y controladores delgados. Validación con Form Requests. Autorización con Policies.
-- **Roles:** `admin_central`, `admin_centro`, `admision` (ventanilla), `medico`, `pantalla` (solo lectura de cola). Cada módulo puede agregar permisos propios.
+- **Roles** (`spatie/laravel-permission`, enum `App\Enums\Rol`): `admin_central`, `admin_centro`, `admision` (ventanilla), `medico`, `pantalla` (solo lectura de cola). Cada módulo puede agregar permisos propios.
+- **Datos por centro:** todo lo que pertenece a un centro lleva `centro_id`. Su Policy extiende `App\Policies\PoliticaDeCentro` (solo el `admin_centro` de ese mismo centro), y los controladores filtran siempre por `$request->user()->centro_id`. Los pacientes son la excepción: se comparten entre centros.
+- **Auditoría:** los modelos con datos de personas o de configuración usan el trait `App\Models\Concerns\Auditable`. Las consultas de datos sensibles se registran a mano con `Auditoria::registrar('ver', $modelo)`. Nunca se guardan valores, solo nombres de campos.
+- **Catálogos fijos** (departamentos, tipos de centro, profesiones, idiomas, sexo, roles) son enums en `app/Enums` con el trait `ConEtiquetas` (`etiqueta()`, `opciones()`, `valores()`). No repitas sus etiquetas en las vistas.
+- **Modo estricto de Eloquent** activo fuera de producción: carga las relaciones con `with()`; una relación sin cargar en una lista lanza error.
+- **Vistas:** usa los componentes de `resources/views/components` (`x-layouts.app`, `x-encabezado`, `x-formulario`, `x-campo`, `x-seleccion`, `x-casilla`, `x-boton`, `x-tabla`, `x-estado`). Textos de validación en `lang/es`.
+- **Factories y seeders de un módulo:** van en `modulos/<Nombre>/database/factories|seeders` con espacio de nombres en minúscula (`Modulos\Citas\database\factories`), porque Windows no distingue `database` de `Database`. Los seeders de demostración de un módulo se registran en su ServiceProvider con `$this->app->tag([...], 'salud.seeders-demo')` y los ejecuta `DemoSeeder`.
 - **Fechas y hora:** zona `America/La_Paz`. El carnet de identidad (CI) se guarda como texto, con complemento opcional (p. ej. `7845123-1B`) y expedición (`LP`, `CB`, `SC`…).
 - **Interoperabilidad:** datos clínicos con CIE-10 y nombres alineados con HL7 FHIR. Medicamentos según la LINAME.
 
@@ -157,7 +166,7 @@ Reglas:
 
 ```bash
 composer install && npm install
-php artisan migrate --seed       # base de datos con datos de prueba
+php artisan migrate:fresh --seed # base desde cero + datos de demostración (contraseña: salud2026)
 composer run dev                 # servidor + vite + cola
 php artisan test                 # pruebas
 php artisan salud:sync           # (etapa 5) sincronizar manualmente con el central

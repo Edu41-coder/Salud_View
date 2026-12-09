@@ -1,5 +1,7 @@
 <?php
 
+use Modulos\Citas\CitasServiceProvider;
+
 /*
 |--------------------------------------------------------------------------
 | Configuración de Salud View
@@ -34,7 +36,7 @@ return [
     | Para agregar un módulo nuevo, regístralo aquí.
     */
     'catalogo' => [
-        'citas' => Modulos\Citas\CitasServiceProvider::class,
+        'citas' => CitasServiceProvider::class,
     ],
 
 ];

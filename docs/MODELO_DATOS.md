@@ -6,7 +6,8 @@ Mapa completo de la base de datos `salud_view` (MariaDB, `utf8mb4`). Las tablas 
 
 - **Clave primaria:** UUID v7 (`HasUuids`) en todas las tablas del dominio, para que los registros creados en el central y en cada centro nunca choquen. Las tablas internas de Laravel mantienen su clave original.
 - **Prefijos:** el núcleo no lleva prefijo; el módulo Citas usa `cit_`, Historia Clínica `hcl_` y Farmacia `far_`.
-- **Columnas de sincronización** (tablas marcadas con 🔄): `origen` (`central` / código del centro), `sincronizado_en` (nullable), además de `created_at` y `updated_at` de Laravel.
+- **Columnas de sincronización** (tablas marcadas con 🔄): `origen` (`central` / código de la instalación que creó el registro, según `SALUD_CENTRO`), `sincronizado_en` (nullable; se pone en nulo en cada edición local), además de `created_at` y `updated_at` de Laravel. En las migraciones: `$table->sincronizable()`; en los modelos: el trait `App\Models\Concerns\Sincronizable`.
+- **Auditoría:** los modelos con el trait `Auditable` anotan en `auditoria` las altas, ediciones y bajas hechas por un usuario autenticado.
 - **Borrado:** las tablas del dominio usan *soft deletes* (`deleted_at`). Los datos de salud no se borran físicamente.
 - **Datos sensibles** (🔒): se guardan cifrados con el cifrado de Laravel (`encrypted` cast).
 
@@ -48,8 +49,8 @@ Establecimientos de salud. Se crean en el central y se descargan a cada centro.
 | id | uuid | PK |
 | codigo | varchar(20) | Único. Ej.: `CS-045` |
 | nombre | varchar(150) | |
-| nivel | tinyint | 1, 2 o 3 |
-| tipo | varchar(40) | `centro_salud`, `hospital_basico`, `hospital_general`… |
+| nivel | tinyint | 1, 2 o 3. Se deduce siempre del tipo al guardar |
+| tipo | varchar(40) | `puesto_salud`, `centro_ambulatorio`, `centro_internacion`, `hospital_segundo_nivel`, `hospital_tercer_nivel`, `instituto` (enum `App\Enums\TipoCentro`) |
 | departamento | varchar(30) | `LP`, `CB`, `SC`, `OR`, `PT`, `CH`, `TJ`, `BN`, `PD` |
 | municipio | varchar(80) | |
 | direccion, telefono | varchar | Nullable |
@@ -58,7 +59,7 @@ Establecimientos de salud. Se crean en el central y se descargan a cada centro.
 | qr_clave_version | smallint | Para rotar la clave |
 | activo | boolean | |
 
-### `servicios` — Etapa 1
+### `servicios` 🔄 — Etapa 1
 Catálogo nacional de servicios (Medicina General, Pediatría, Odontología, Ginecología…).
 
 | Columna | Tipo | Notas |
@@ -77,7 +78,9 @@ Qué servicios ofrece cada centro y cómo se numeran sus turnos.
 | centro_id | uuid | FK → centros |
 | servicio_id | uuid | FK → servicios |
 | prefijo_turno | char(2) | Letra del turno: `A` → `A-015` |
-| activo | boolean | Único: (centro_id, servicio_id) |
+| activo | boolean | |
+
+Índices únicos: (centro_id, servicio_id) y (centro_id, prefijo_turno).
 
 ### `consultorios` 🔄 — Etapa 1
 
@@ -88,6 +91,8 @@ Qué servicios ofrece cada centro y cómo se numeran sus turnos.
 | nombre | varchar(60) | Ej.: "Consultorio 3" (se muestra en la pantalla de turnos) |
 | activo | boolean | |
 
+Índice único: (centro_id, nombre).
+
 ### `personal` 🔄 — Etapa 1
 Médicos, enfermeras y demás profesionales.
 
@@ -95,12 +100,14 @@ Médicos, enfermeras y demás profesionales.
 |---|---|---|
 | id | uuid | PK |
 | centro_id | uuid | FK → centros |
-| user_id | bigint | FK → users, nullable (no todo el personal usa el sistema) |
+| user_id | bigint | FK → users, nullable y único (no todo el personal usa el sistema) |
 | ci | varchar(20) | |
 | nombres, apellidos | varchar(100) | |
-| profesion | varchar(40) | `medico`, `enfermera`, `odontologo`… |
+| profesion | varchar(40) | `medico`, `enfermeria`, `odontologia`, `nutricion`, `psicologia`, `bioquimica`, `otro` (enum `App\Enums\Profesion`) |
 | matricula_profesional | varchar(30) | Nullable |
 | activo | boolean | |
+
+Índice único: (centro_id, ci).
 
 ### `pacientes` 🔄 — Etapa 1
 Un paciente se registra **una sola vez** y lo comparten todos los módulos.
@@ -109,7 +116,7 @@ Un paciente se registra **una sola vez** y lo comparten todos los módulos.
 |---|---|---|
 | id | uuid | PK |
 | ci | varchar(20) | Nullable (niños y personas sin documento) |
-| ci_complemento | varchar(5) | Nullable. Ej.: `1B` |
+| ci_complemento | varchar(5) | Cadena vacía (no NULL) si no hay complemento, para que el índice único funcione. Ej.: `1B` |
 | ci_expedido | char(2) | Nullable. `LP`, `CB`, `SC`… |
 | sin_documento | boolean | Si no tiene CI se le asigna `codigo_temporal` |
 | codigo_temporal | varchar(20) | Nullable, único |
@@ -122,13 +129,20 @@ Un paciente se registra **una sola vez** y lo comparten todos los módulos.
 | direccion | varchar(200) | Nullable |
 | centro_registro_id | uuid | FK → centros: dónde se registró |
 
-Índice único: (ci, ci_complemento) cuando `ci` no es nulo.
+Índice único: (ci, ci_complemento). Los pacientes sin documento tienen `ci` nulo y no chocan entre sí.
 
 ### `users` — Etapa 0 (Laravel) + Etapa 1
-Tabla de Laravel, ampliada con `centro_id` (nullable para `admin_central`) y `activo`.
+Tabla de Laravel (id numérico), ampliada con:
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| usuario | varchar(50) | Único. Se ingresa con él (no todo el personal tiene email) |
+| email | varchar | Nullable, único |
+| centro_id | uuid | FK → centros. Nulo solo para `admin_central` |
+| activo | boolean | Una cuenta inactiva no puede ingresar y se cierra su sesión |
 
 ### Roles y permisos — Etapa 1
-Tablas de `spatie/laravel-permission` (MIT): `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`.
+Tablas de `spatie/laravel-permission` 8.x (MIT), sin equipos (`teams`): `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`.
 Roles: `admin_central`, `admin_centro`, `admision`, `medico`, `pantalla`.
 
 ### `auditoria` — Etapa 1
@@ -141,7 +155,7 @@ Quién vio o cambió qué. Indispensable para la futura Historia Clínica.
 | centro_id | uuid | Nullable |
 | accion | varchar(30) | `ver`, `crear`, `editar`, `eliminar`, `validar_qr`… |
 | entidad | varchar(60) | Ej.: `paciente`, `cit_cita` |
-| entidad_id | uuid | |
+| entidad_id | varchar(36) | Texto: algunas entidades (users) tienen id numérico |
 | detalle | json | Campos cambiados (nunca datos clínicos en claro) |
 | ip | varchar(45) | |
 | created_at | timestamp | Solo inserción; nunca se edita |

@@ -7,4 +7,4 @@ use Illuminate\Support\Facades\Route;
 | Rutas del modo central (servidor en la nube).
 */
 
-Route::get('/', InicioController::class)->name('inicio');
+Route::get('/', InicioController::class)->middleware('auth')->name('inicio');

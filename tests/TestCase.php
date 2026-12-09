@@ -2,7 +2,12 @@
 
 namespace Tests;
 
+use App\Enums\Rol;
+use App\Models\Centro;
+use App\Models\User;
+use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Spatie\Permission\Models\Role;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -18,8 +23,22 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
+     * Crea un usuario con un rol (y su centro, si el rol es de un centro).
+     * Requiere RefreshDatabase en la clase de prueba.
+     */
+    protected function usuarioCon(Rol $rol, ?Centro $centro = null): User
+    {
+        if (! Role::query()->exists()) {
+            $this->seed(RolesSeeder::class);
+        }
+
+        return User::factory()->conRol($rol, $centro)->create();
+    }
+
+    /**
      * Reinicia la aplicación con otras variables de entorno
      * (p. ej. SALUD_MODO=central o SALUD_MODULOS vacío).
+     * No combinar con datos de RefreshDatabase: la aplicación nueva usa otra conexión.
      *
      * @param  array<string, string>  $variables
      */
