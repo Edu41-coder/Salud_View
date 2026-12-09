@@ -67,6 +67,8 @@ En el archivo `.env`:
 | `SALUD_RED_CLAVE` | `base64:…` | Igual en toda la red (central y centros): deriva el id de los pacientes con CI para que no se dupliquen. Nunca se sube a Git |
 | `SALUD_SYNC_URL` | `https://central.ejemplo.bo` | Solo en modo local: dirección del servidor central. Vacía = sin sincronización |
 | `SALUD_SYNC_TOKEN` | `1\|…` | Solo en modo local: token del centro, emitido en el central con `php artisan salud:sync-token CS-001` |
+| `SALUD_NOTIFICACIONES` | `sms,whatsapp` | Canales de aviso al paciente activos (vacío = ninguno; todavía no hay canales instalados) |
+| `SALUD_CITAS_MAX_ACTIVAS` | `3` | Fichas pendientes que puede tener una persona a la vez en el portal |
 
 ## Estructura
 

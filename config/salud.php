@@ -48,6 +48,13 @@ return [
     ],
 
     /*
+    | Canales de aviso al paciente (SMS, WhatsApp…) activos en esta instalación, separados
+    | por comas. Cada canal implementa App\Notificaciones\CanalNotificacion y se registra en
+    | el Notificador. Vacío = sin avisos: el paciente ve su ficha en pantalla.
+    */
+    'notificaciones' => array_values(array_filter(array_map('trim', explode(',', (string) env('SALUD_NOTIFICACIONES', ''))))),
+
+    /*
     | Catálogo de módulos disponibles: nombre => ServiceProvider.
     | Para agregar un módulo nuevo, regístralo aquí.
     */

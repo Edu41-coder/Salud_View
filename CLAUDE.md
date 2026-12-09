@@ -122,6 +122,14 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - Los cupos no viajan como tabla: se generan igual en ambos lados y el cupo acompaña a su cita como adjunto.
 - **Pruebas:** `tests/Feature/Sync/DosInstanciasTest` usa una segunda base `salud_view_test_central` (se crea sola), cambia de instancia con `enCentral()`, dirige `Http::fake` al kernel real y simula cortes con `Http::failedConnection()`.
 
+### Portal del paciente (Etapa 6)
+
+- Público en `/ficha`, solo en el central (`SoloCentral`). Rutas en `modulos/Citas/routes/portal.php`, lógica en `Services/Portal` (`ReservaEnLinea`, `SesionPortal`), vistas `citas::portal.*` (layout propio para el celular).
+- El paciente se identifica con CI y fecha de nacimiento; si no existe, se registra y el registro se crea junto con su primera ficha. Nunca reveles si un carnet está registrado (mismo camino y mensajes genéricos).
+- Captcha propio (`App\Support\Captcha`), campo trampa `sitio_web`, límite por carnet con llave HMAC y límites por IP (`portal`, `portal-identificar`, `portal-reservar`).
+- Comprobante sin nombre ni CI; la imagen PNG se genera en el navegador a partir de un SVG (`resources/js/descarga-imagen.js`).
+- Avisos al paciente: implementa `App\Notificaciones\CanalNotificacion`, regístralo en el `Notificador` y actívalo con `SALUD_NOTIFICACIONES`. Nunca escribas el teléfono ni el texto en los logs.
+
 ## QR firmado (validación sin internet)
 
 ```

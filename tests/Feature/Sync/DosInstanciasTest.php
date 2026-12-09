@@ -22,6 +22,7 @@ use Modulos\Citas\Enums\CanalOrigen;
 use Modulos\Citas\Enums\EstadoCita;
 use Modulos\Citas\Enums\EstadoCupo;
 use Modulos\Citas\Models\Cita;
+use Modulos\Citas\Models\ClaveQr;
 use Modulos\Citas\Models\Cupo;
 use Modulos\Citas\Models\Horario;
 use Modulos\Citas\Services\EmisorTurnos;
@@ -251,6 +252,60 @@ class DosInstanciasTest extends TestCase
             $this->assertSame(EstadoCita::Presente, Cita::findOrFail($citaId)->estado);
             $this->assertSame(1, DB::table('cit_turnos')->where('cita_id', $citaId)->count());
         });
+    }
+
+    /**
+     * Criterio de «terminado» de la Etapa 6: un paciente reserva desde el celular, la cita
+     * se sincroniza al centro y se valida en ventanilla.
+     */
+    public function test_un_paciente_reserva_en_el_portal_y_se_valida_en_la_ventanilla(): void
+    {
+        $this->sincronizar(); // el central recibe los horarios del centro y genera sus cupos
+
+        // El central tiene la misma clave de QR que el centro (salud:qr-clave --centro).
+        $this->enCentral(fn () => ClaveQr::create([
+            'centro_id' => Centro::where('codigo', 'CS-TEST')->value('id'),
+            'clave' => config('citas.qr.clave'),
+        ]));
+
+        // En el celular: se identifica, se registra y elige un horario en línea.
+        [$citaId, $qr] = $this->enCentral(function () {
+            $this->get('/ficha')->assertOk();
+            $this->travel(3)->seconds();
+            $this->post('/ficha', ['ci' => '4433221', 'fecha_nacimiento' => '1985-09-30', 'captcha' => (string) session('captcha.portal.respuesta')])
+                ->assertRedirect(route('citas.portal.registro'));
+            $this->post(route('citas.portal.registrar'), [
+                'nombres' => 'Teodora', 'apellido_paterno' => 'Choque', 'ci_expedido' => 'LP', 'sexo' => 'F', 'idioma' => 'es', 'acepto' => '1',
+            ])->assertRedirect(route('citas.portal.reservar'));
+
+            $cupo = Cupo::where('horario_id', $this->horario->id)->where('canal', CanalCupo::Online)->whereDate('fecha', today())->orderBy('hora')->firstOrFail();
+            $this->post(route('citas.portal.guardar'), ['cupo_id' => $cupo->id])->assertRedirect();
+
+            $cita = Cita::with(['paciente', 'cupo', 'centro'])->sole();
+            $this->get(route('citas.portal.comprobante', $cita))->assertOk()->assertSee($cita->codigo_corto);
+
+            return [$cita->id, app(FirmaQr::class)->paraCita($cita)->texto()];
+        });
+        $this->pasaElTiempo();
+
+        // El centro la descarga con su paciente.
+        $this->assertTrue($this->sincronizar()['bajada']['exito']);
+        $cita = Cita::with('paciente')->findOrFail($citaId);
+        $this->assertSame('Teodora', $cita->paciente->nombres);
+        $this->assertSame(EstadoCupo::Reservado, $cita->cupo->estado);
+
+        // En la ventanilla, sin internet: se lee el QR, se compara con el carnet y entra a la cola.
+        $this->conexion = false;
+        $this->actingAs($this->ventanilla)->post(route('citas.qr.validar'), ['codigo' => $qr])
+            ->assertOk()->assertSee('Teodora')->assertSee('4433221');
+        $this->actingAs($this->ventanilla)->post(route('citas.qr.canjear'), ['codigo' => $qr])->assertRedirect();
+        $this->assertSame(EstadoCita::Presente, $cita->fresh()->estado);
+        $this->assertSame('A-001', $cita->turno()->value('numero'));
+
+        // Al volver la conexión, el central se entera.
+        $this->conexion = true;
+        $this->assertTrue($this->sincronizar()['subida']['exito']);
+        $this->assertSame(EstadoCita::Presente, $this->enCentral(fn () => Cita::findOrFail($citaId)->estado));
     }
 
     public function test_un_cambio_simultaneo_se_resuelve_igual_en_los_dos_lados(): void

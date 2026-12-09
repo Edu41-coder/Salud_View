@@ -2,10 +2,14 @@
 
 namespace Modulos\Citas;
 
+use App\Http\Middleware\SoloCentral;
 use App\Support\MenuModulos;
 use App\Sync\RegistroSync;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modulos\Citas\Console\ClaveQr;
@@ -63,6 +67,13 @@ class CitasServiceProvider extends ServiceProvider
             ->name('citas.')
             ->group(__DIR__.'/routes/web.php');
 
+        // Portal público del paciente (reserva en línea). SoloCentral: 404 en los centros.
+        Route::middleware(['web', SoloCentral::class, 'throttle:portal'])
+            ->prefix('ficha')
+            ->name('citas.portal.')
+            ->group(__DIR__.'/routes/portal.php');
+        $this->limitesDelPortal();
+
         if ($this->app->runningInConsole()) {
             $this->commands([GenerarCupos::class, LiberarCupos::class, ClaveQr::class]);
         }
@@ -74,5 +85,17 @@ class CitasServiceProvider extends ServiceProvider
         });
 
         $menu->registrar('citas', 'Citas', 'Ventanilla, citas con QR, consultorio, pantalla de turnos y agenda.', 'citas.inicio');
+    }
+
+    /**
+     * Límites por conexión del portal. Son generosos porque en Bolivia muchos celulares
+     * salen a internet por la misma IP del operador; el límite fino va por carnet
+     * (PortalController) y por paciente (fichas pendientes).
+     */
+    private function limitesDelPortal(): void
+    {
+        RateLimiter::for('portal', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
+        RateLimiter::for('portal-identificar', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
+        RateLimiter::for('portal-reservar', fn (Request $request) => Limit::perHour(30)->by($request->ip()));
     }
 }

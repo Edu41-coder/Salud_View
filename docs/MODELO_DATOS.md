@@ -110,7 +110,7 @@ Médicos, enfermeras y demás profesionales.
 Índice único: (centro_id, ci).
 
 ### `pacientes` 🔄 — Etapa 1
-Un paciente se registra **una sola vez** y lo comparten todos los módulos.
+Un paciente se registra **una sola vez** y lo comparten todos los módulos. Desde la Etapa 6 también se registra en el portal del paciente (central, `origen = central`): el registro se crea junto con su primera ficha, con `centro_registro_id` = el centro elegido.
 
 | Columna | Tipo | Notas |
 |---|---|---|

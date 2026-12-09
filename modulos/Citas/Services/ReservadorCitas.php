@@ -35,17 +35,33 @@ class ReservadorCitas
      */
     public function cuposLibres(string $centroId, string $servicioId, ?Prioridad $prioridad = null): Collection
     {
-        return Cupo::with(['personal', 'consultorio'])
+        return $this->libres($prioridad)
+            ->with(['personal', 'consultorio'])
             ->where('centro_id', $centroId)
             ->where('servicio_id', $servicioId)
+            ->orderBy('fecha')->orderBy('hora')
+            ->get();
+    }
+
+    /**
+     * Consulta de los cupos libres que este servidor puede asignar, de todos los centros.
+     *
+     * @return Builder<Cupo>
+     */
+    public function libres(?Prioridad $prioridad = null): Builder
+    {
+        // En el central, desde la hora de corte los cupos en línea del día pasan a la ventanilla.
+        $hoyCerrado = Salud::esCentral() && app(LiberadorCupos::class)->pasoLaHoraDeCorte(now());
+
+        return Cupo::query()
             ->where('estado', EstadoCupo::Libre->value)
             ->whereIn('canal', $this->canales($prioridad))
             ->whereDate('fecha', '<=', today()->addDays((int) config('citas.dias_agenda')))
             ->where(fn (Builder $q) => $q
                 ->whereDate('fecha', '>', today())
-                ->orWhere(fn (Builder $q) => $q->whereDate('fecha', today())->where('hora', '>', now()->format('H:i:s'))))
-            ->orderBy('fecha')->orderBy('hora')
-            ->get();
+                ->when(! $hoyCerrado, fn (Builder $q) => $q->orWhere(fn (Builder $q) => $q
+                    ->whereDate('fecha', today())
+                    ->where('hora', '>', now()->format('H:i:s')))));
     }
 
     public function reservar(Paciente $paciente, Centro $centro, string $cupoId, CanalOrigen $canal, ?Prioridad $prioridad, ?User $usuario): Cita
@@ -59,6 +75,10 @@ class ReservadorCitas
 
             if ($cupo->fecha->copy()->setTimeFromTimeString($cupo->hora)->isPast()) {
                 throw new OperacionNoPermitida('Esa hora ya pasó.');
+            }
+
+            if (Salud::esCentral() && $cupo->fecha->isToday() && app(LiberadorCupos::class)->pasoLaHoraDeCorte(now())) {
+                throw new OperacionNoPermitida('Las fichas en línea de hoy ya se cerraron. Elige otro día.');
             }
 
             $yaTiene = Cita::where('paciente_id', $paciente->id)

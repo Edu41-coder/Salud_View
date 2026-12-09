@@ -22,6 +22,14 @@ return [
     | Se genera con "php artisan salud:qr-clave". Nunca se escribe en el código ni se sube a Git.
     | La anterior sigue validando los QR ya entregados mientras dura una rotación.
     */
+    /*
+    | Reserva en línea (portal del paciente, servidor central): cuántas fichas pendientes
+    | puede tener una persona a la vez, entre todos los centros y canales.
+    */
+    'en_linea' => [
+        'max_activas' => (int) env('SALUD_CITAS_MAX_ACTIVAS', 3),
+    ],
+
     'qr' => [
         'clave' => env('SALUD_QR_KEY'),
         'clave_anterior' => env('SALUD_QR_KEY_ANTERIOR'),

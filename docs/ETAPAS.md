@@ -13,7 +13,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 3 | Ventanilla y cola local | **Centro atendiendo sin internet:** ticket, pantalla, llamado | ✅ |
 | 4 | QR firmado | Cita con QR validada en ventanilla sin internet | ✅ |
 | 5 | Servidor central y sincronización | Local ↔ central con cortes de conexión simulados | ✅ |
-| 6 | Reserva en línea | Paciente reserva por web y recibe su QR | ⬜ |
+| 6 | Reserva en línea | Paciente reserva por web y recibe su QR | ✅ |
 | 7 | Piloto municipal | Instalado en un centro real con métricas | ⬜ |
 
 ## Tablas que agrega cada etapa
@@ -206,7 +206,7 @@ Flujo del día, 100 % en la red local:
 - **Privacidad:** los errores se guardan como código (`sql-1062`), nunca con el mensaje de la base, que puede contener datos personales. El panel avisa si la URL del central no usa https.
 - Dependencia nueva: `laravel/sanctum` 4.5 (MIT).
 
-## Etapa 6 — Reserva en línea
+## Etapa 6 — Reserva en línea ✅
 
 **Objetivo:** que el paciente obtenga su ficha sin ir a hacer fila.
 
@@ -225,6 +225,18 @@ Flujo del día, 100 % en la red local:
   | Ventanilla | Nada | Todos (cupos presenciales) |
 
 **Terminado cuando:** un paciente reserva desde el celular, la cita se sincroniza al centro y se valida en ventanilla.
+
+**Resultado (2026-12-09):** 140 pruebas pasando. `DosInstanciasTest::test_un_paciente_reserva_en_el_portal_y_se_valida_en_la_ventanilla` recorre el criterio completo: registro y reserva en el portal del central, bajada al centro, validación del QR en ventanilla sin conexión (turno `A-001`) y subida del estado. Con el servidor real (modo central): pregunta → registro → centro → servicio → horario → comprobante con QR, imagen PNG y «Mis fichas». Decisiones tomadas:
+
+- **Portal en `/ficha`**, solo en el servidor central (404 en los centros, con `SoloCentral`). Rutas en `modulos/Citas/routes/portal.php`; lógica en `Services/Portal` (`ReservaEnLinea`, `SesionPortal`). Usa el mismo `ReservadorCitas`, que en el central solo asigna cupos en línea y, desde la hora de corte, ya no ofrece los de hoy.
+- **Identificación:** CI (+ complemento) y fecha de nacimiento. «No existe» y «la fecha no coincide» siguen el mismo camino (el formulario de registro), para no revelar quién está registrado; registrarse sobre un carnet que ya existe se rechaza con un mensaje genérico.
+- **Paciente nuevo:** sus datos quedan cifrados en la sesión y el registro se crea junto con la primera ficha, en el centro elegido, con el id derivado del CI (`SALUD_RED_CLAVE`): el mismo que le daría cualquier centro. Pide aceptar el uso de los datos. Sin carnet (niños sin CI) se saca la ficha en ventanilla.
+- **Riesgo conocido:** alguien que conozca el CI y la fecha de nacimiento de otra persona puede ver y cancelar sus fichas en línea. El QR no le sirve: solo vale con el carnet físico. Quien se registra con datos falsos se detecta en ventanilla al comparar el carnet con el nombre que muestra la validación.
+- **Protección contra abuso:** captcha propio (suma o resta en palabras, un solo uso, mínimo 2 s; `App\Support\Captcha`), campo trampa, 5 intentos fallidos por carnet cada 15 min (la llave es un HMAC, el CI no queda en la caché), límites por IP generosos (muchos celulares comparten la IP del operador) y un máximo de fichas pendientes por persona (`SALUD_CITAS_MAX_ACTIVAS`, 3). El captcha frena robots genéricos, no un ataque dirigido; si hiciera falta, se puede cambiar por otro sin tocar el portal.
+- **Cancelar:** desde el portal solo las fichas sacadas en línea y antes de su hora; el cupo vuelve a estar libre y la cancelación baja al centro con la sincronización. Las de ventanilla las maneja el centro.
+- **Comprobante:** página para el celular con QR, código corto y datos de la cita, sin nombre ni CI. «Descargar imagen» convierte en el navegador un SVG del servidor en PNG (sin librerías); «Imprimir o guardar como PDF» usa la impresión del navegador. Se evitó una librería de PDF en el servidor.
+- **Avisos:** interfaz `App\Notificaciones\CanalNotificacion` y `Notificador` en el núcleo; los canales se activan con `SALUD_NOTIFICACIONES`. Todavía no hay canales instalados (SMS y WhatsApp necesitan un proveedor y se elegirán para el piloto). El texto del aviso no lleva nombre ni CI; un canal que falla no impide la reserva y se registra sin datos.
+- Las reservas por teléfono y por promotor de salud siguen entrando por la ventanilla (`CanalOrigen::Telefono` y `Promotor`), con cupos presenciales.
 
 ## Etapa 7 — Piloto municipal
 

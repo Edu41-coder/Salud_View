@@ -2,6 +2,7 @@
 
 namespace Modulos\Citas\Models;
 
+use App\Models\Centro;
 use App\Models\Concerns\Sincronizable;
 use App\Models\Consultorio;
 use App\Models\Personal;
@@ -42,6 +43,11 @@ class Cupo extends Model
     public static function idPara(string $horarioId, string $fecha, string $hora): string
     {
         return Uuid::uuid5(Uuid::NAMESPACE_URL, "salud-view:cupo:{$horarioId}:{$fecha}:".substr($hora, 0, 5))->toString();
+    }
+
+    public function centro(): BelongsTo
+    {
+        return $this->belongsTo(Centro::class);
     }
 
     public function horario(): BelongsTo

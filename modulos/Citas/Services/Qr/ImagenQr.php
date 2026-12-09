@@ -12,7 +12,10 @@ use chillerlan\QRCode\QROptions;
  */
 class ImagenQr
 {
-    public function svg(string $texto): string
+    /**
+     * @param  array<string, int>  $atributos  Posición y tamaño, para incrustarlo dentro de otro SVG.
+     */
+    public function svg(string $texto, array $atributos = []): string
     {
         $opciones = new QROptions([
             'outputType' => QROutputInterface::MARKUP_SVG,
@@ -24,6 +27,14 @@ class ImagenQr
             'drawLightModules' => false,
         ]);
 
-        return (new QRCode($opciones))->render($texto);
+        $svg = (new QRCode($opciones))->render($texto);
+
+        if ($atributos === []) {
+            return $svg;
+        }
+
+        $extra = collect($atributos)->map(fn (int $valor, string $nombre) => $nombre.'="'.$valor.'"')->implode(' ');
+
+        return preg_replace('/^<svg /', '<svg '.$extra.' ', $svg, 1);
     }
 }

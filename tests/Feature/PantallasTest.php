@@ -14,7 +14,9 @@ use Database\Seeders\RolesSeeder;
 use Database\Seeders\ServiciosSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modulos\Citas\Models\Cita;
+use Modulos\Citas\Models\ClaveQr;
 use Modulos\Citas\Models\Horario;
+use Modulos\Citas\Services\ReservadorCitas;
 use Tests\TestCase;
 
 /**
@@ -76,6 +78,37 @@ class PantallasTest extends TestCase
             route('usuarios.index'), route('usuarios.create'),
             route('usuarios.edit', User::where('usuario', 'ventanilla')->sole()),
             route('citas.feriados.index'), route('citas.feriados.create'),
+        ] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+
+    public function test_pantallas_del_portal_del_paciente(): void
+    {
+        // El portal vive en el central: los mismos datos, vistos como servidor central.
+        $centro = Centro::where('codigo', 'CS-001')->sole();
+        ClaveQr::create(['centro_id' => $centro->id, 'clave' => config('citas.qr.clave')]);
+        config(['salud.modo' => 'central', 'salud.centro' => null]);
+        $paciente = Cita::with('paciente')->firstOrFail()->paciente;
+
+        $this->get(route('citas.portal.inicio'))->assertOk();
+        $this->travel(3)->seconds();
+        $this->post(route('citas.portal.identificar'), [
+            'ci' => $paciente->ci, 'ci_complemento' => $paciente->ci_complemento,
+            'fecha_nacimiento' => $paciente->fecha_nacimiento->toDateString(), 'captcha' => (string) session('captcha.portal.respuesta'),
+        ])->assertRedirect(route('citas.portal.citas'));
+
+        $cupo = app(ReservadorCitas::class)->libres()->with('servicio')->orderBy('fecha')->orderBy('hora')->firstOrFail();
+        $cita = Cita::where('paciente_id', $paciente->id)->firstOrFail();
+
+        foreach ([
+            route('citas.portal.citas'),
+            route('citas.portal.reservar'),
+            route('citas.portal.reservar', ['centro' => $centro->id]),
+            route('citas.portal.reservar', ['centro' => $centro->id, 'servicio' => $cupo->servicio_id]),
+            route('citas.portal.confirmar', ['cupo' => $cupo->id]),
+            route('citas.portal.comprobante', $cita),
+            route('citas.portal.imagen', $cita),
         ] as $url) {
             $this->get($url)->assertOk();
         }
