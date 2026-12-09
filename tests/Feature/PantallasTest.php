@@ -44,6 +44,9 @@ class PantallasTest extends TestCase
             route('usuarios.edit', User::where('usuario', 'dra.mamani')->sole()),
             route('citas.inicio'), route('citas.horarios.index'), route('citas.horarios.create'),
             route('citas.horarios.edit', Horario::first()),
+            route('citas.agenda.index'), route('citas.agenda.index', ['fecha' => today()->addDays(30)->toDateString()]),
+            route('citas.bloqueos.index'), route('citas.bloqueos.create'),
+            route('citas.feriados.index'),
         ];
 
         foreach ($urls as $url) {
@@ -61,6 +64,7 @@ class PantallasTest extends TestCase
             route('admin.servicios.index'), route('admin.servicios.create'), route('admin.servicios.edit', Servicio::first()),
             route('usuarios.index'), route('usuarios.create'),
             route('usuarios.edit', User::where('usuario', 'ventanilla')->sole()),
+            route('citas.feriados.index'), route('citas.feriados.create'),
         ] as $url) {
             $this->get($url)->assertOk();
         }

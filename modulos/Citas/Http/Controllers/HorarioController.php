@@ -11,12 +11,15 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Modulos\Citas\Http\Requests\HorarioRequest;
 use Modulos\Citas\Models\Horario;
+use Modulos\Citas\Services\GeneradorCupos;
 
 /**
  * Horarios semanales de atención de los profesionales del centro.
  */
 class HorarioController extends Controller
 {
+    public function __construct(private readonly GeneradorCupos $generador) {}
+
     public function index(Request $request): View
     {
         $this->authorize('viewAny', Horario::class);
@@ -52,9 +55,10 @@ class HorarioController extends Controller
     {
         $this->authorize('create', Horario::class);
 
-        Horario::create($request->validated() + ['centro_id' => $request->user()->centro_id]);
+        $horario = Horario::create($request->validated() + ['centro_id' => $request->user()->centro_id]);
+        $creados = $this->generador->regenerarHorario($horario);
 
-        return redirect()->route('citas.horarios.index')->with('exito', 'Horario creado.');
+        return redirect()->route('citas.horarios.index')->with('exito', "Horario creado. Se generaron {$creados} cupos en la agenda.");
     }
 
     public function edit(Request $request, Horario $horario): View
@@ -69,8 +73,10 @@ class HorarioController extends Controller
         $this->authorize('update', $horario);
 
         $horario->update($request->validated());
+        // Los cupos futuros no reservados se rehacen con el horario nuevo.
+        $this->generador->regenerarHorario($horario);
 
-        return redirect()->route('citas.horarios.index')->with('exito', 'Horario actualizado.');
+        return redirect()->route('citas.horarios.index')->with('exito', 'Horario actualizado. La agenda se recalculó.');
     }
 
     public function destroy(Horario $horario): RedirectResponse
@@ -78,6 +84,7 @@ class HorarioController extends Controller
         $this->authorize('delete', $horario);
 
         $horario->delete();
+        $this->generador->eliminarFuturosNoReservados($horario);
 
         return redirect()->route('citas.horarios.index')->with('exito', 'Horario eliminado.');
     }

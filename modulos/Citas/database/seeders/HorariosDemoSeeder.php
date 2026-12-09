@@ -8,9 +8,11 @@ use App\Models\Personal;
 use App\Models\Servicio;
 use Illuminate\Database\Seeder;
 use Modulos\Citas\Models\Horario;
+use Modulos\Citas\Services\GeneradorCupos;
 
 /**
- * Horarios de lunes a viernes para los profesionales del centro de demostración.
+ * Horarios de lunes a viernes para los profesionales del centro de demostración,
+ * y su agenda de los próximos días.
  * Lo ejecuta Database\Seeders\DemoSeeder (solo fuera de producción).
  */
 class HorariosDemoSeeder extends Seeder
@@ -23,8 +25,10 @@ class HorariosDemoSeeder extends Seeder
         '7890145' => ['ODO', 'Consultorio 3', '08:00', '13:00'],
     ];
 
-    public function run(): void
+    public function run(GeneradorCupos $generador): void
     {
+        $centros = [];
+
         foreach (self::HORARIOS as $ci => [$codigoServicio, $nombreConsultorio, $desde, $hasta]) {
             $profesional = Personal::where('ci', $ci)->first();
             if (! $profesional) {
@@ -32,6 +36,7 @@ class HorariosDemoSeeder extends Seeder
             }
 
             $centro = Centro::findOrFail($profesional->centro_id);
+            $centros[$centro->id] = $centro;
             $servicio = Servicio::where('codigo', $codigoServicio)->firstOrFail();
             $consultorio = Consultorio::where('centro_id', $centro->id)->where('nombre', $nombreConsultorio)->firstOrFail();
 
@@ -51,6 +56,11 @@ class HorariosDemoSeeder extends Seeder
                     ],
                 );
             }
+        }
+
+        // Agenda de los próximos días, para que la demostración ya muestre cupos.
+        foreach ($centros as $centro) {
+            $generador->generar($centro);
         }
     }
 }

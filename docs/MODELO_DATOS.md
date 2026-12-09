@@ -195,7 +195,9 @@ Plantilla semanal de atención de un profesional.
 | vigente_hasta | date | Nullable |
 
 ### `cit_cupos` 🔄 — Etapa 2
-Cada espacio de atención reservable. Los genera `salud:generar-cupos`.
+Cada espacio de atención reservable. Los genera `salud:generar-cupos` (y cada vez que se crea o edita un horario).
+
+**Excepción a UUID v7:** el `id` es un UUID **v5 determinista** calculado de (horario, fecha, hora) con `Cupo::idPara()`. Así el central y cada centro generan los mismos cupos con los mismos ids sin necesidad de conexión, y volver a generar nunca duplica (`insertOrIgnore` + índice único). No se audita: lo crea el sistema.
 
 | Columna | Tipo | Notas |
 |---|---|---|
@@ -204,13 +206,14 @@ Cada espacio de atención reservable. Los genera `salud:generar-cupos`.
 | centro_id, personal_id, servicio_id, consultorio_id | uuid | Copiados del horario para consultar rápido |
 | fecha | date | |
 | hora | time | |
-| canal | varchar(12) | `online`, `presencial`, `prioridad` |
-| estado | varchar(12) | `libre`, `reservado`, `bloqueado` |
+| canal | varchar(12) | `online`, `presencial`, `prioridad` (enum `CanalCupo`). Se intercalan a lo largo del horario |
+| estado | varchar(12) | `libre`, `reservado`, `bloqueado` (enum `EstadoCupo`). `bloqueado` lo calcula `AplicadorBloqueos` según feriados y ausencias; nunca toca los `reservado` |
 | liberado_en | timestamp | Nullable: cuándo pasó de `online` a `presencial` |
 
-Índice único: (horario_id, fecha, hora). Índice: (centro_id, servicio_id, fecha, canal, estado).
+Índice único: (horario_id, fecha, hora). Índices: (centro_id, fecha, servicio_id, canal, estado) y (personal_id, fecha).
 
-### `cit_feriados` — Etapa 2
+### `cit_feriados` 🔄 — Etapa 2
+Los mantiene el administrador central. `FeriadosSeeder` (dato base, también en producción) carga los nacionales y departamentales del año actual y el siguiente, con Carnaval, Viernes Santo y Corpus Christi calculados desde la Pascua.
 
 | Columna | Tipo | Notas |
 |---|---|---|
@@ -220,11 +223,12 @@ Cada espacio de atención reservable. Los genera `salud:generar-cupos`.
 | departamento | char(2) | Nullable: nulo = feriado nacional |
 
 ### `cit_bloqueos` 🔄 — Etapa 2
-Ausencias de un profesional (vacaciones, capacitación, licencia).
+Ausencias de un profesional (vacaciones, capacitación, licencia). Soft deletes. Un cupo queda bloqueado si su hora de inicio cae en [desde, hasta).
 
 | Columna | Tipo | Notas |
 |---|---|---|
 | id | uuid | PK |
+| centro_id | uuid | FK → centros (para la autorización por centro) |
 | personal_id | uuid | FK → personal |
 | desde, hasta | datetime | |
 | motivo | varchar(150) | |

@@ -9,7 +9,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 |---|---|---|---|
 | 0 | Fundamentos | Laravel funcionando con estructura modular, modos central/local y mapa de datos | ✅ |
 | 1 | Núcleo y catálogos | Centros, servicios, personal, horarios, pacientes y usuarios con roles | ✅ |
-| 2 | Agenda y cupos | Cupos generados desde los horarios y repartidos por canal | ⬜ |
+| 2 | Agenda y cupos | Cupos generados desde los horarios y repartidos por canal | ✅ |
 | 3 | Ventanilla y cola local | **Centro atendiendo sin internet:** ticket, pantalla, llamado | ⬜ |
 | 4 | QR firmado | Cita con QR validada en ventanilla sin internet | ⬜ |
 | 5 | Servidor central y sincronización | Local ↔ central con cortes de conexión simulados | ⬜ |
@@ -76,7 +76,7 @@ Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita,
 - **Validación de horarios**: no se superponen para el mismo profesional ni el mismo consultorio (considerando la vigencia), y los cupos no superan las atenciones que caben en el horario.
 - **Datos de demostración** (`php artisan migrate:fresh --seed`, solo fuera de producción): centro CS-001 con 3 servicios, 4 consultorios, 4 profesionales con horario de lunes a viernes, 50 pacientes y cuentas `admin`, `admin.centro`, `ventanilla`, `pantalla`, `dra.mamani`, `dr.condori`, `dra.vargas`, `dr.choque` (contraseña `salud2026`).
 
-## Etapa 2 — Agenda y cupos
+## Etapa 2 — Agenda y cupos ✅
 
 **Objetivo:** convertir los horarios en cupos reservables.
 
@@ -94,6 +94,15 @@ Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita,
 - Vista de agenda por servicio y médico.
 
 **Terminado cuando:** se generan los cupos de una semana y la liberación funciona en las pruebas.
+
+**Resultado (2026-12-09):** 70 pruebas pasando. Decisiones tomadas:
+- **Ids deterministas (UUID v5)** para los cupos: el central y los centros generan los mismos cupos sin conexión, y regenerar no duplica.
+- **Canales intercalados** a lo largo del horario (con 4/6/2 el patrón es presencial, en línea, presencial, prioridad…), para que los cupos en línea no se concentren al principio.
+- **Feriados y ausencias se recalculan** sobre los cupos ya generados al crearlos o borrarlos; los reservados nunca se tocan (en la Etapa 3 habrá que avisar a esos pacientes).
+- **Hora de corte diaria** (`SALUD_CITAS_HORA_CORTE`, 07:00 por defecto): desde ese momento los cupos en línea del día no reservados pasan a presencial. La regla solo depende del reloj, así que el central dejará de ofrecerlos a la misma hora (Etapa 6).
+- Editar un horario rehace sus cupos futuros no reservados; eliminarlo los borra.
+- **Tareas programadas:** `salud:generar-cupos` cada noche (00:30) y `salud:liberar-cupos` cada 5 minutos. En el servidor del centro debe correr `php artisan schedule:work` o una tarea del Programador de tareas de Windows (se documentará en la guía de instalación, Etapa 7). Si no corren, el administrador puede generar la agenda con un botón y la liberación se aplica igual cada vez que se genera.
+- Feriados de Bolivia precargados (nacionales y departamentales, año actual y siguiente). Deben revisarse cada año: un decreto puede trasladarlos.
 
 ## Etapa 3 — Ventanilla y cola local (sin internet) ⭐ primer hito vendible
 

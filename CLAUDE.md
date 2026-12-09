@@ -101,7 +101,9 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 | Emergencias / prioridad | 2 | Servidor local |
 
 - El central solo asigna cupos `online`; el local solo `presencial` y `prioridad`. Así no puede haber doble reserva aunque no haya conexión.
-- **Liberación:** a la hora de corte configurada, los cupos `online` no confirmados pasan a `presencial`.
+- **Liberación:** a la hora de corte (`SALUD_CITAS_HORA_CORTE`, 07:00), los cupos `online` del día no reservados pasan a `presencial` (`LiberadorCupos`). La regla depende solo del reloj: el central deja de ofrecerlos a la misma hora, sin necesidad de conexión.
+- **Generación:** `GeneradorCupos` crea los cupos de los próximos `SALUD_CITAS_DIAS_AGENDA` días (14). Los ids de los cupos son **UUID v5 deterministas** (`Cupo::idPara(horario, fecha, hora)`), la única excepción a UUID v7: el central y los centros generan los mismos cupos sin conexión, y regenerar nunca duplica. Feriados y ausencias los aplica `AplicadorBloqueos`, que es idempotente y nunca toca cupos `reservado`.
+- **Tareas programadas** (en el ServiceProvider del módulo): `salud:generar-cupos` a las 00:30 y `salud:liberar-cupos` cada 5 minutos. Necesitan `php artisan schedule:work` o el Programador de tareas de Windows.
 
 ### Sincronización
 
@@ -158,7 +160,8 @@ Reglas:
 - **Catálogos fijos** (departamentos, tipos de centro, profesiones, idiomas, sexo, roles) son enums en `app/Enums` con el trait `ConEtiquetas` (`etiqueta()`, `opciones()`, `valores()`). No repitas sus etiquetas en las vistas.
 - **Modo estricto de Eloquent** activo fuera de producción: carga las relaciones con `with()`; una relación sin cargar en una lista lanza error.
 - **Vistas:** usa los componentes de `resources/views/components` (`x-layouts.app`, `x-encabezado`, `x-formulario`, `x-campo`, `x-seleccion`, `x-casilla`, `x-boton`, `x-tabla`, `x-estado`). Textos de validación en `lang/es`.
-- **Factories y seeders de un módulo:** van en `modulos/<Nombre>/database/factories|seeders` con espacio de nombres en minúscula (`Modulos\Citas\database\factories`), porque Windows no distingue `database` de `Database`. Los seeders de demostración de un módulo se registran en su ServiceProvider con `$this->app->tag([...], 'salud.seeders-demo')` y los ejecuta `DemoSeeder`.
+- **Factories y seeders de un módulo:** van en `modulos/<Nombre>/database/factories|seeders` con espacio de nombres en minúscula (`Modulos\Citas\database\factories`), porque Windows no distingue `database` de `Database`. Los seeders de un módulo se registran en su ServiceProvider con una etiqueta: `salud.seeders-base` para datos necesarios en producción (los ejecuta `DatabaseSeeder`; p. ej. feriados) y `salud.seeders-demo` para datos de demostración (los ejecuta `DemoSeeder`).
+- **Configuración de un módulo:** en `modulos/<Nombre>/config/<nombre>.php`, cargada con `mergeConfigFrom` (p. ej. `config('citas.hora_corte')`).
 - **Fechas y hora:** zona `America/La_Paz`. El carnet de identidad (CI) se guarda como texto, con complemento opcional (p. ej. `7845123-1B`) y expedición (`LP`, `CB`, `SC`…).
 - **Interoperabilidad:** datos clínicos con CIE-10 y nombres alineados con HL7 FHIR. Medicamentos según la LINAME.
 
@@ -169,6 +172,9 @@ composer install && npm install
 php artisan migrate:fresh --seed # base desde cero + datos de demostración (contraseña: salud2026)
 composer run dev                 # servidor + vite + cola
 php artisan test                 # pruebas
+php artisan salud:generar-cupos  # generar la agenda (--dias=14)
+php artisan salud:liberar-cupos  # pasar a ventanilla los cupos en línea no reservados
+php artisan schedule:work        # correr las tareas programadas en desarrollo
 php artisan salud:sync           # (etapa 5) sincronizar manualmente con el central
 ```
 
