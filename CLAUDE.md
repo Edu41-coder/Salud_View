@@ -105,6 +105,12 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - **Generación:** `GeneradorCupos` crea los cupos de los próximos `SALUD_CITAS_DIAS_AGENDA` días (14). Los ids de los cupos son **UUID v5 deterministas** (`Cupo::idPara(horario, fecha, hora)`), la única excepción a UUID v7: el central y los centros generan los mismos cupos sin conexión, y regenerar nunca duplica. Feriados y ausencias los aplica `AplicadorBloqueos`, que es idempotente y nunca toca cupos `reservado`.
 - **Tareas programadas** (en el ServiceProvider del módulo): `salud:generar-cupos` a las 00:30 y `salud:liberar-cupos` cada 5 minutos. Necesitan `php artisan schedule:work` o el Programador de tareas de Windows.
 
+### Ventanilla y cola (Etapa 3)
+
+- **Flujo:** ventanilla (`EmisorTurnos`) → turno `A-001` en la cola del profesional del cupo → consultorio (`AtencionTurnos`: llamar, volver a llamar, atender, finalizar, ausente) → pantalla del pasillo (polling a `/citas/pantalla/estado`). *Finalizar* emite `App\Events\CitaAtendida`.
+- Las reglas de la cola viven en esos servicios; si una operación no está permitida lanzan `OperacionNoPermitida`, que vuelve a la pantalla con el mensaje en el error `turno`.
+- **La pantalla y el ticket nunca muestran nombres ni documentos**, solo número, servicio y consultorio. La voz de la pantalla usa solo voces instaladas en el equipo.
+
 ### Sincronización
 
 - Todas las tablas que se sincronizan usan **UUID v7** como clave primaria (`HasUuids`) y las columnas `origen` y `sincronizado_en` (en la migración: `$table->sincronizable()`; en el modelo: trait `App\Models\Concerns\Sincronizable`, que llena `origen` y pone `sincronizado_en` en nulo en cada edición). La fecha de cambio es el `updated_at` de Laravel.

@@ -3,8 +3,11 @@
 use Illuminate\Support\Facades\Route;
 use Modulos\Citas\Http\Controllers\AgendaController;
 use Modulos\Citas\Http\Controllers\BloqueoController;
+use Modulos\Citas\Http\Controllers\ConsultorioController;
 use Modulos\Citas\Http\Controllers\FeriadoController;
 use Modulos\Citas\Http\Controllers\HorarioController;
+use Modulos\Citas\Http\Controllers\PantallaController;
+use Modulos\Citas\Http\Controllers\VentanillaController;
 
 /*
 | Rutas web del módulo Citas (prefijo /citas, nombres citas.*, requieren sesión).
@@ -19,3 +22,22 @@ Route::resource('horarios', HorarioController::class)->except(['show']);
 Route::resource('ausencias', BloqueoController::class)->only(['index', 'create', 'store', 'destroy'])
     ->parameters(['ausencias' => 'bloqueo'])->names('bloqueos');
 Route::resource('feriados', FeriadoController::class)->only(['index', 'create', 'store', 'destroy']);
+
+// Ventanilla de admisión.
+Route::get('ventanilla', [VentanillaController::class, 'index'])->name('ventanilla.index');
+Route::get('ventanilla/pacientes/{paciente}', [VentanillaController::class, 'paciente'])->name('ventanilla.paciente');
+Route::post('ventanilla/pacientes/{paciente}/turno', [VentanillaController::class, 'emitir'])->name('ventanilla.emitir');
+Route::get('turnos/{turno}', [VentanillaController::class, 'emitido'])->name('ventanilla.emitido');
+Route::get('turnos/{turno}/ticket', [VentanillaController::class, 'ticket'])->name('ventanilla.ticket');
+Route::post('turnos/{turno}/cancelar', [VentanillaController::class, 'cancelar'])->name('ventanilla.cancelar');
+
+// Consultorio.
+Route::get('consultorio', [ConsultorioController::class, 'index'])->name('consultorio.index');
+Route::post('consultorio/llamar', [ConsultorioController::class, 'llamar'])->name('consultorio.llamar');
+Route::post('consultorio/turnos/{turno}/{accion}', [ConsultorioController::class, 'accion'])
+    ->whereIn('accion', ['volver-a-llamar', 'atender', 'finalizar', 'ausente'])
+    ->name('consultorio.accion');
+
+// Pantalla de turnos del pasillo (se actualiza sola, sin internet).
+Route::get('pantalla', [PantallaController::class, 'index'])->name('pantalla.index');
+Route::get('pantalla/estado', [PantallaController::class, 'estado'])->name('pantalla.estado');

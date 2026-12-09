@@ -3,7 +3,10 @@
     <x-encabezado :titulo="$editando ? 'Editar paciente' : 'Registrar paciente'" />
 
     <x-formulario :accion="$editando ? route('pacientes.update', $paciente) : route('pacientes.store')"
-                  :metodo="$editando ? 'PUT' : 'POST'" :cancelar="$editando ? route('pacientes.show', $paciente) : route('pacientes.index')">
+                  :metodo="$editando ? 'PUT' : 'POST'" :cancelar="$editando ? route('pacientes.show', $paciente) : (isset($volver) && $volver ? url($volver) : route('pacientes.index'))">
+        @if (! $editando && ! empty($volver))
+            <input type="hidden" name="volver" value="{{ $volver }}">
+        @endif
         <div x-data="{ sinDocumento: {{ old('sin_documento', $paciente->sin_documento) ? 'true' : 'false' }} }" class="space-y-5">
             <div>
                 <input type="hidden" name="sin_documento" value="0">

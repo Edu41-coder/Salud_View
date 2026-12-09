@@ -2,8 +2,12 @@
 @use('Modulos\Citas\Models\Cupo')
 @use('Modulos\Citas\Models\Feriado')
 @use('Modulos\Citas\Models\Horario')
+@use('Modulos\Citas\Models\Turno')
 @php
     $tarjetas = [
+        ['ventanilla', Turno::class, 'citas.ventanilla.index', 'Ventanilla', 'Buscar al paciente y darle su ficha con número de turno.'],
+        ['consultorio', Turno::class, 'citas.consultorio.index', 'Consultorio', 'Llamar, atender y cerrar los turnos de la cola.'],
+        ['pantalla', Turno::class, 'citas.pantalla.index', 'Pantalla de turnos', 'Para la TV del pasillo: números y consultorios, sin nombres.'],
         ['viewAny', Cupo::class, 'citas.agenda.index', 'Agenda del día', 'Cupos de cada profesional por canal y estado.'],
         ['viewAny', Horario::class, 'citas.horarios.index', 'Horarios de atención', 'Días, horas y cupos de cada profesional.'],
         ['viewAny', Bloqueo::class, 'citas.bloqueos.index', 'Ausencias del personal', 'Vacaciones, capacitaciones y licencias.'],
@@ -22,9 +26,5 @@
                 </a>
             @endcan
         @endforeach
-        <div class="rounded-lg border border-dashed border-slate-300 p-5 text-slate-500">
-            <h3 class="font-semibold">Ventanilla y cola de turnos</h3>
-            <p class="mt-1 text-sm">Próximamente (Etapa 3).</p>
-        </div>
     </div>
 </x-layouts.app>

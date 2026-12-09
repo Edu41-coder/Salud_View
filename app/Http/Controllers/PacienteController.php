@@ -42,6 +42,7 @@ class PacienteController extends Controller
 
         return view('pacientes.form', [
             'paciente' => new Paciente(['ci' => $ci, 'idioma' => Idioma::Castellano]),
+            'volver' => $this->volver($request),
         ] + $this->opciones());
     }
 
@@ -50,6 +51,11 @@ class PacienteController extends Controller
         $this->authorize('create', Paciente::class);
 
         $paciente = Paciente::create($request->validated() + ['centro_registro_id' => $request->user()->centro_id]);
+
+        // Registro iniciado desde otra pantalla (p. ej. un módulo): se vuelve allí con el paciente.
+        if ($volver = $this->volver($request)) {
+            return redirect()->to(url($volver).'?'.http_build_query(['paciente' => $paciente->id]))->with('exito', 'Paciente registrado.');
+        }
 
         return redirect()->route('pacientes.show', $paciente)->with('exito', 'Paciente registrado.');
     }
@@ -87,5 +93,16 @@ class PacienteController extends Controller
             'sexos' => Sexo::opciones(),
             'idiomas' => Idioma::opciones(),
         ];
+    }
+
+    /**
+     * Ruta interna a la que volver después de registrar. Solo se aceptan rutas relativas
+     * de esta aplicación ("/citas/ventanilla"), nunca direcciones externas.
+     */
+    private function volver(Request $request): ?string
+    {
+        $volver = (string) $request->input('volver');
+
+        return preg_match('#^/[A-Za-z0-9/_-]*$#', $volver) && ! str_starts_with($volver, '//') ? $volver : null;
     }
 }

@@ -47,6 +47,10 @@ class PantallasTest extends TestCase
             route('citas.agenda.index'), route('citas.agenda.index', ['fecha' => today()->addDays(30)->toDateString()]),
             route('citas.bloqueos.index'), route('citas.bloqueos.create'),
             route('citas.feriados.index'),
+            route('citas.ventanilla.index'), route('citas.ventanilla.index', ['q' => 'a']),
+            route('citas.ventanilla.paciente', Paciente::first()),
+            route('citas.consultorio.index'), route('citas.consultorio.index', ['personal_id' => Personal::first()->id]),
+            route('citas.pantalla.index'), route('citas.pantalla.estado'),
         ];
 
         foreach ($urls as $url) {
@@ -68,6 +72,13 @@ class PantallasTest extends TestCase
         ] as $url) {
             $this->get($url)->assertOk();
         }
+    }
+
+    public function test_pantallas_de_ventanilla_consultorio_y_pantalla(): void
+    {
+        $this->actingAs(User::where('usuario', 'ventanilla')->sole())->get(route('citas.ventanilla.index'))->assertOk();
+        $this->actingAs(User::where('usuario', 'dra.mamani')->sole())->get(route('citas.consultorio.index'))->assertOk()->assertSee('Rosa Mamani Quispe');
+        $this->actingAs(User::where('usuario', 'pantalla')->sole())->get(route('citas.pantalla.index'))->assertOk();
     }
 
     public function test_el_menu_muestra_solo_lo_que_cada_rol_puede_usar(): void

@@ -10,7 +10,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 0 | Fundamentos | Laravel funcionando con estructura modular, modos central/local y mapa de datos | ✅ |
 | 1 | Núcleo y catálogos | Centros, servicios, personal, horarios, pacientes y usuarios con roles | ✅ |
 | 2 | Agenda y cupos | Cupos generados desde los horarios y repartidos por canal | ✅ |
-| 3 | Ventanilla y cola local | **Centro atendiendo sin internet:** ticket, pantalla, llamado | ⬜ |
+| 3 | Ventanilla y cola local | **Centro atendiendo sin internet:** ticket, pantalla, llamado | ✅ |
 | 4 | QR firmado | Cita con QR validada en ventanilla sin internet | ⬜ |
 | 5 | Servidor central y sincronización | Local ↔ central con cortes de conexión simulados | ⬜ |
 | 6 | Reserva en línea | Paciente reserva por web y recibe su QR | ⬜ |
@@ -104,7 +104,7 @@ Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita,
 - **Tareas programadas:** `salud:generar-cupos` cada noche (00:30) y `salud:liberar-cupos` cada 5 minutos. En el servidor del centro debe correr `php artisan schedule:work` o una tarea del Programador de tareas de Windows (se documentará en la guía de instalación, Etapa 7). Si no corren, el administrador puede generar la agenda con un botón y la liberación se aplica igual cada vez que se genera.
 - Feriados de Bolivia precargados (nacionales y departamentales, año actual y siguiente). Deben revisarse cada año: un decreto puede trasladarlos.
 
-## Etapa 3 — Ventanilla y cola local (sin internet) ⭐ primer hito vendible
+## Etapa 3 — Ventanilla y cola local (sin internet) ⭐ primer hito vendible ✅
 
 **Objetivo:** reemplazar la fila de madrugada dentro del centro.
 
@@ -124,6 +124,20 @@ Flujo del día, 100 % en la red local:
 5. Opcional, si hay conexión: un SMS o WhatsApp avisa "faltan 3 turnos" (etapa 6+).
 
 **Terminado cuando:** con el cable de internet desconectado, un paciente pasa de la ventanilla a la pantalla y al consultorio sin errores.
+
+**Resultado (2026-12-09):** 86 pruebas pasando, incluida la del flujo completo ventanilla → pantalla → consultorio (`TurnosTest`), y una prueba con el servidor real en la que ninguna página carga recursos externos. Decisiones tomadas:
+
+- **Una cola por profesional** (`cit_turnos.personal_id`): cada médico llama solo a sus pacientes; la pantalla muestra todos los llamados del centro con su consultorio. El administrador del centro puede operar la cola de cualquier profesional.
+- **Numeración por servicio y día** (`A-001`, `B-001`…), con el prefijo de «Servicios del centro». Dos ventanillas a la vez no repiten número: transacción con `lockForUpdate`, índice único y reintento.
+- **Prioridad:** `nivel_prioridad` 2 = emergencia, 1 = embarazada, adulto mayor (60+, sugerido por la edad) o discapacidad, 0 = normal. Usa primero los cupos de prioridad y, si no quedan, los presenciales.
+- La ventanilla solo asigna cupos de hoy de horarios que **todavía no terminaron**, y no da dos turnos activos del mismo servicio a la misma persona.
+- **Cancelar** (solo en espera) devuelve el cupo a la agenda. Por eso `cit_citas.cupo_id` no es único: la exclusividad la asegura el estado del cupo.
+- **Sin datos personales** en la pantalla del pasillo ni en el ticket: solo número, servicio y consultorio (hay una prueba que lo comprueba).
+- **Pantalla:** consulta `/citas/pantalla/estado` cada 3 s. Anuncia con un timbre generado en el navegador y con voz en español **solo si el equipo tiene una voz instalada** (`localService`): las voces en línea del navegador necesitan internet. El sonido se activa con un clic, porque los navegadores lo exigen.
+- **Ticket** para impresora térmica de 80 mm con la impresión del navegador (`window.print()`), con personas antes y hora aproximada (nunca antes de la hora de su cupo).
+- **Consultorio:** *llamar al siguiente* no deja tener dos pacientes llamados a la vez. *Finalizar* emite `App\Events\CitaAtendida` (en el núcleo, para que Historia Clínica lo escuche sin conocer el módulo Citas).
+- «Registrar paciente» acepta un parámetro `volver` (solo rutas internas) para regresar a la ventanilla con el paciente nuevo, sin que el núcleo conozca el módulo.
+- Pendiente para la Etapa 7: probar con una impresora térmica y una TV reales, y configurar el navegador de la TV en modo quiosco.
 
 ## Etapa 4 — QR firmado
 

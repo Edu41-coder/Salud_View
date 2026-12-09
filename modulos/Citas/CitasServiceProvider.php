@@ -15,10 +15,12 @@ use Modulos\Citas\Models\Bloqueo;
 use Modulos\Citas\Models\Cupo;
 use Modulos\Citas\Models\Feriado;
 use Modulos\Citas\Models\Horario;
+use Modulos\Citas\Models\Turno;
 use Modulos\Citas\Policies\BloqueoPolicy;
 use Modulos\Citas\Policies\CupoPolicy;
 use Modulos\Citas\Policies\FeriadoPolicy;
 use Modulos\Citas\Policies\HorarioPolicy;
+use Modulos\Citas\Policies\TurnoPolicy;
 
 /**
  * Módulo Citas: agenda, cupos por canal, ventanilla, cola de turnos y QR firmado.
@@ -44,6 +46,7 @@ class CitasServiceProvider extends ServiceProvider
         Gate::policy(Cupo::class, CupoPolicy::class);
         Gate::policy(Bloqueo::class, BloqueoPolicy::class);
         Gate::policy(Feriado::class, FeriadoPolicy::class);
+        Gate::policy(Turno::class, TurnoPolicy::class);
 
         Route::middleware(['web', 'auth'])
             ->prefix('citas')
@@ -60,6 +63,6 @@ class CitasServiceProvider extends ServiceProvider
             $schedule->command('salud:liberar-cupos')->everyFiveMinutes()->withoutOverlapping();
         });
 
-        $menu->registrar('citas', 'Citas', 'Agenda del día, horarios de atención, ausencias y feriados.', 'citas.inicio');
+        $menu->registrar('citas', 'Citas', 'Ventanilla, consultorio, pantalla de turnos, agenda y horarios.', 'citas.inicio');
     }
 }

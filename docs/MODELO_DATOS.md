@@ -233,12 +233,12 @@ Ausencias de un profesional (vacaciones, capacitación, licencia). Soft deletes.
 | desde, hasta | datetime | |
 | motivo | varchar(150) | |
 
-### `cit_citas` 🔄 — Etapa 3
+### `cit_citas` 🔄 — Etapa 3 ✅
 
 | Columna | Tipo | Notas |
 |---|---|---|
 | id | uuid | PK (va en el QR) |
-| cupo_id | uuid | FK → cit_cupos, único |
+| cupo_id | uuid | FK → cit_cupos (no único: una cita cancelada libera su cupo) |
 | paciente_id | uuid | FK → pacientes |
 | centro_id | uuid | FK → centros |
 | canal_origen | varchar(12) | `web`, `whatsapp`, `sms`, `telefono`, `promotor`, `ventanilla` |
@@ -248,7 +248,7 @@ Ausencias de un profesional (vacaciones, capacitación, licencia). Soft deletes.
 | creada_por | bigint | FK → users, nullable (nula si la reservó el paciente) |
 | cancelada_en | timestamp | Nullable |
 
-### `cit_turnos` 🔄 — Etapa 3
+### `cit_turnos` 🔄 — Etapa 3 ✅
 El número en la cola del día.
 
 | Columna | Tipo | Notas |
@@ -256,14 +256,16 @@ El número en la cola del día.
 | id | uuid | PK |
 | cita_id | uuid | FK → cit_citas, único |
 | centro_id, servicio_id, consultorio_id | uuid | |
+| personal_id | uuid | FK → personal. Cada profesional tiene su propia cola |
 | fecha | date | |
 | prefijo | char(2) | Del servicio: `A` |
 | secuencia | smallint | `15` |
 | numero | varchar(8) | `A-015` (para mostrar) |
-| es_prioritario | boolean | Pasa adelante en la cola |
-| estado | varchar(12) | `en_espera`, `llamado`, `en_atencion`, `atendido`, `ausente` |
+| nivel_prioridad | tinyint | 0 normal, 1 prioridad, 2 emergencia. Orden: nivel desc, secuencia |
+| estado | varchar(12) | `en_espera`, `llamado`, `en_atencion`, `atendido`, `ausente`, `cancelado` |
 | veces_llamado | tinyint | |
-| llamado_en, atendido_en | timestamp | Nullable. Sirven para medir tiempos de espera |
+| primer_llamado_en | timestamp | Nullable. Mide la espera (desde la emisión) |
+| llamado_en, atendido_en | timestamp | Nullable. `llamado_en` cambia al volver a llamar |
 
 Índice único: (centro_id, fecha, prefijo, secuencia).
 
