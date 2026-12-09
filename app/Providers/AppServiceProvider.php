@@ -24,7 +24,8 @@ class AppServiceProvider extends ServiceProvider
         /*
          * Columnas comunes a las tablas que se sincronizan con el central (Etapa 5):
          *   origen          → 'central' o el código del centro que creó el registro
-         *   sincronizado_en → última vez que se envió/recibió (null = pendiente)
+         *   sincronizado_en → updated_at de la última versión acordada con el otro lado
+         *                     (null o menor que updated_at = cambios pendientes)
          */
         Blueprint::macro('sincronizable', function () {
             /** @var Blueprint $this */

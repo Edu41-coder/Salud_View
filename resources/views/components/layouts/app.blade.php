@@ -69,6 +69,9 @@
                 @can('viewAny', Servicio::class)
                     <a href="{{ route('admin.servicios.index') }}" class="{{ $enlace('admin.servicios.*') }}">Catálogo de servicios</a>
                 @endcan
+                @can('verSincronizacion')
+                    <a href="{{ route('sincronizacion.index') }}" class="{{ $enlace('sincronizacion.*') }}">Sincronización</a>
+                @endcan
             </nav>
         @endauth
     </header>

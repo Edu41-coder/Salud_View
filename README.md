@@ -64,6 +64,9 @@ En el archivo `.env`:
 | `SALUD_MODULOS` | p. ej. `citas` | Módulos activos, separados por comas |
 | `SALUD_QR_KEY` | `base64:…` | Clave con la que el centro firma y valida los QR. Se genera con `php artisan salud:qr-clave`. Nunca se sube a Git |
 | `SALUD_QR_KEY_ANTERIOR` | `base64:…` | Clave anterior tras una rotación: sigue validando los QR ya entregados |
+| `SALUD_RED_CLAVE` | `base64:…` | Igual en toda la red (central y centros): deriva el id de los pacientes con CI para que no se dupliquen. Nunca se sube a Git |
+| `SALUD_SYNC_URL` | `https://central.ejemplo.bo` | Solo en modo local: dirección del servidor central. Vacía = sin sincronización |
+| `SALUD_SYNC_TOKEN` | `1\|…` | Solo en modo local: token del centro, emitido en el central con `php artisan salud:sync-token CS-001` |
 
 ## Estructura
 

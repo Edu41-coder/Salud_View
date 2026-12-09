@@ -29,6 +29,25 @@ return [
     ))),
 
     /*
+    | Clave de la red de centros (la misma en el central y en todos los centros de la red).
+    | Sirve para que un paciente con CI tenga el mismo id en todos lados (ver Paciente).
+    | Se genera una vez para toda la red: php -r "echo bin2hex(random_bytes(32));"
+    */
+    'red_clave' => env('SALUD_RED_CLAVE'),
+
+    /*
+    | Sincronización con el servidor central (solo modo local). Sin URL o sin token, el
+    | centro funciona igual, solo que no sincroniza. El token lo da el central con
+    | "php artisan salud:sync-token CS-045".
+    */
+    'sync' => [
+        'url' => env('SALUD_SYNC_URL'),
+        'token' => env('SALUD_SYNC_TOKEN'),
+        'timeout' => (int) env('SALUD_SYNC_TIMEOUT', 20),
+        'lote' => 200,
+    ],
+
+    /*
     | Catálogo de módulos disponibles: nombre => ServiceProvider.
     | Para agregar un módulo nuevo, regístralo aquí.
     */

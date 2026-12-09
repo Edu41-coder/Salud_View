@@ -5,8 +5,9 @@ Mapa completo de la base de datos `salud_view` (MariaDB, `utf8mb4`). Las tablas 
 ## Convenciones
 
 - **Clave primaria:** UUID v7 (`HasUuids`) en todas las tablas del dominio, para que los registros creados en el central y en cada centro nunca choquen. Las tablas internas de Laravel mantienen su clave original.
+- **Ids deterministas** (excepciones a UUID v7, para que dos instancias sin conexión creen el mismo registro): `centros`, `servicios` y `cit_feriados` usan UUID v5 de su clave natural (trait `IdDeterminista`); `cit_cupos` usa UUID v5 de (horario, fecha, hora); `pacientes` con CI usa un id derivado por HMAC con `SALUD_RED_CLAVE` (`Paciente::idPara`), que no revela el CI.
 - **Prefijos:** el núcleo no lleva prefijo; el módulo Citas usa `cit_`, Historia Clínica `hcl_` y Farmacia `far_`.
-- **Columnas de sincronización** (tablas marcadas con 🔄): `origen` (`central` / código de la instalación que creó el registro, según `SALUD_CENTRO`), `sincronizado_en` (nullable; se pone en nulo en cada edición local), además de `created_at` y `updated_at` de Laravel. En las migraciones: `$table->sincronizable()`; en los modelos: el trait `App\Models\Concerns\Sincronizable`.
+- **Columnas de sincronización** (tablas marcadas con 🔄): `origen` (`central` / código de la instalación que creó el registro, según `SALUD_CENTRO`), `sincronizado_en` (nullable; el `updated_at` de la última versión acordada con el otro lado: si `updated_at` es posterior, hay cambios pendientes), además de `created_at` y `updated_at` de Laravel. En las migraciones: `$table->sincronizable()`; en los modelos: el trait `App\Models\Concerns\Sincronizable`.
 - **Auditoría:** los modelos con el trait `Auditable` anotan en `auditoria` las altas, ediciones y bajas hechas por un usuario autenticado.
 - **Borrado:** las tablas del dominio usan *soft deletes* (`deleted_at`). Los datos de salud no se borran físicamente.
 - **Datos sensibles** (🔒): se guardan cifrados con el cifrado de Laravel (`encrypted` cast).
@@ -163,12 +164,15 @@ Quién vio o cambió qué. Indispensable para la futura Historia Clínica.
 
 | Tabla | Para qué |
 |---|---|
-| `sync_outbox` | Cambios locales pendientes de enviar: `entidad`, `entidad_id`, `operacion`, `payload` (json), `intentos`, `proximo_intento`, `enviado_en` |
-| `sync_log` | Historial de cada sincronización: inicio, fin, enviados, recibidos, errores |
-| `sync_conflictos` | Registros en los que el central y el local no coinciden, para revisión |
+| `sync_outbox` | Solo en el local. Cambios pendientes de enviar: `entidad`, `entidad_id` (único juntos), `operacion` (`guardar`/`eliminar`), `version` (sube en cada cambio), `intentos`, `proximo_intento`, `ultimo_error` (código, nunca el mensaje). **No guarda datos**: se leen de la tabla al enviar |
+| `sync_log` | Historial de cada subida y bajada: `centro` (en el central, quién se conectó), `tipo`, `exito`, `enviados`, `recibidos`, `errores`, `conflictos`, `cursor` (bajada), `mensaje` (sin datos personales), `inicio`, `fin` |
+| `sync_conflictos` | Cambios concurrentes o duplicados: `entidad`, `entidad_id`, `motivo` (`concurrente`/`duplicado`), `campos` (json, solo nombres), `ganador`, `emisor`, `revisado_en`, `revisado_por` → `users` |
+| `personal_access_tokens` | Sanctum: un token por centro (`tokenable` = `centros`, con `uuidMorphs`), solo en el central |
+
+Qué se sincroniza (registro `RegistroSync`, orden de subida entre paréntesis): bajan del central `centros`, `servicios` (10) y `cit_feriados` (15); suben del local `centro_servicio`, `consultorios`, `personal` (20, sin `user_id`), `pacientes` (30, compartidos), `cit_horarios`, `cit_bloqueos` (40), `cit_citas` (60, sin `creada_por`, con su cupo como adjunto) y `cit_turnos` (70). Las citas del centro también bajan. `cit_cupos`, `cit_qr_usados` y `cit_claves_qr` no se sincronizan como tablas.
 
 ### Tablas internas de Laravel — Etapa 0
-`users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations`. En la Etapa 5 se agrega `personal_access_tokens` (Sanctum).
+`users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations`. La Etapa 5 agrega `personal_access_tokens` (Sanctum, ver arriba).
 
 ---
 

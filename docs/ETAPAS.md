@@ -12,7 +12,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 2 | Agenda y cupos | Cupos generados desde los horarios y repartidos por canal | ✅ |
 | 3 | Ventanilla y cola local | **Centro atendiendo sin internet:** ticket, pantalla, llamado | ✅ |
 | 4 | QR firmado | Cita con QR validada en ventanilla sin internet | ✅ |
-| 5 | Servidor central y sincronización | Local ↔ central con cortes de conexión simulados | ⬜ |
+| 5 | Servidor central y sincronización | Local ↔ central con cortes de conexión simulados | ✅ |
 | 6 | Reserva en línea | Paciente reserva por web y recibe su QR | ⬜ |
 | 7 | Piloto municipal | Instalado en un centro real con métricas | ⬜ |
 
@@ -26,7 +26,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 2 | Citas | `cit_cupos`, `cit_feriados`, `cit_bloqueos` |
 | 3 | Citas | `cit_citas`, `cit_turnos` |
 | 4 | Citas | `cit_qr_usados`, `cit_claves_qr` (solo en el central) |
-| 5 | Núcleo | `sync_outbox`, `sync_log`, `sync_conflictos` |
+| 5 | Núcleo | `sync_outbox`, `sync_log`, `sync_conflictos`, `personal_access_tokens` (Sanctum) |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -181,7 +181,7 @@ Flujo del día, 100 % en la red local:
 - **Para el piloto (Etapa 7):** configurar los lectores USB con la distribución de teclado del equipo (español latinoamericano). Si no coincide, el lector escribe mal caracteres como `|`, `-` y `_`.
 - Las citas reservadas entran a la cola por orden de llegada, igual que las demás. Si en el piloto hace falta respetar la hora reservada, se ajustará el orden de la cola.
 
-## Etapa 5 — Servidor central y sincronización
+## Etapa 5 — Servidor central y sincronización ✅
 
 **Objetivo:** conectar los centros con el central sin depender de una conexión estable.
 
@@ -192,6 +192,19 @@ Flujo del día, 100 % en la red local:
 - Pruebas con cortes simulados: cambios hechos durante la desconexión que se reconcilian al volver.
 
 **Terminado cuando:** dos instancias (central y local) intercambian datos correctamente tras cortes de conexión simulados.
+
+**Resultado (2026-12-09):** 128 pruebas pasando. `DosInstanciasTest` levanta un central de verdad en otra base (`salud_view_test_central`) y lo conecta con el local a través del kernel HTTP: cambios hechos sin conexión que se envían al volver, una cita en línea que baja, se canjea con QR y sube como atendida, un cambio concurrente que ambos lados resuelven igual y una respuesta perdida que se reenvía sin duplicar. Decisiones tomadas:
+
+- **Núcleo genérico:** `app/Sync` (`RegistroSync`, `BandejaSync`, `ReceptorSync`, `EmisorBajada`, `ClienteSync`, `Sincronizador`). Cada módulo declara sus tablas con `EntidadSync` desde su ServiceProvider (dirección, orden, columnas excluidas, adjuntos y efectos al aplicar); el núcleo no conoce los módulos.
+- **Bandeja sin datos:** `sync_outbox` guarda solo entidad, id y versión. Los datos se leen al enviar, así un registro editado diez veces viaja una sola vez y nunca se copian datos personales a otra tabla.
+- **`sincronizado_en`** = el `updated_at` de la última versión acordada con el otro lado. Hay cambios pendientes si `updated_at` es posterior o si la fila está en la bandeja.
+- **Conflictos:** si solo un lado cambió, se aplica la versión más nueva. Si cambiaron los dos, gana el dueño (`origen`), y el perdedor recibe los datos ganadores y los adopta, de modo que ambos convergen. `sync_conflictos` guarda solo los nombres de los campos.
+- **Ids deterministas sin conexión:** centros, servicios y feriados usan UUID v5 de su clave natural. Los pacientes con CI usan un id derivado por HMAC con `SALUD_RED_CLAVE` (igual en toda la red), así dos centros que registran a la misma persona sin conexión crean el mismo registro, y el id no revela el CI. Límite: los pacientes sin CI aún pueden duplicarse entre centros; si falta la clave, el duplicado queda como conflicto `duplicado`.
+- **Cupos:** no se sincronizan como tabla. Ambos lados los generan igual (UUID v5); el cupo viaja como adjunto de su cita y su estado se deriva de ella. Un horario recibido en el central regenera sus cupos; un bloqueo recibido aplica `AplicadorBloqueos`.
+- **API v1:** solo existe en el central (404 en el local, incluso sin token). Un token Sanctum por centro (`php artisan salud:sync-token CS-001`, `--revocar`); un centro solo escribe filas de su `centro_id` y no puede borrar pacientes compartidos. La API recibe las filas tal cual (sin `TrimStrings` ni `ConvertEmptyStringsToNull`).
+- **Programación:** `salud:sync` cada 2 minutos y `salud:sync --completo` a las 22:30, solo en modo local y si `SALUD_SYNC_URL` y `SALUD_SYNC_TOKEN` están configurados. Reintentos con espera creciente (1, 2, 4… hasta 60 minutos). El cursor de bajada solo avanza sin errores y repite 120 s para no perder cambios simultáneos.
+- **Privacidad:** los errores se guardan como código (`sql-1062`), nunca con el mensaje de la base, que puede contener datos personales. El panel avisa si la URL del central no usa https.
+- Dependencia nueva: `laravel/sanctum` 4.5 (MIT).
 
 ## Etapa 6 — Reserva en línea
 

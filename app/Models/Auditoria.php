@@ -26,8 +26,8 @@ class Auditoria extends Model
     }
 
     /**
-     * Registra una acción del usuario autenticado. Las acciones sin usuario
-     * (comandos, seeders) no se registran.
+     * Registra una acción de una persona autenticada. Las acciones sin usuario (comandos,
+     * seeders) o de un centro autenticado por token (sincronización) no se registran.
      *
      * @param  list<string>|null  $campos  Nombres de los campos afectados (nunca valores).
      */
@@ -35,7 +35,7 @@ class Auditoria extends Model
     {
         $usuario = Auth::user();
 
-        if (! $usuario) {
+        if (! $usuario instanceof User) {
             return;
         }
 

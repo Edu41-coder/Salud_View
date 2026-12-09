@@ -111,12 +111,16 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - Las reglas de la cola viven en esos servicios; si una operación no está permitida lanzan `OperacionNoPermitida`, que vuelve a la pantalla con el mensaje en el error `turno`.
 - **La pantalla y el ticket nunca muestran nombres ni documentos**, solo número, servicio y consultorio. La voz de la pantalla usa solo voces instaladas en el equipo.
 
-### Sincronización
+### Sincronización (Etapa 5)
 
-- Todas las tablas que se sincronizan usan **UUID v7** como clave primaria (`HasUuids`) y las columnas `origen` y `sincronizado_en` (en la migración: `$table->sincronizable()`; en el modelo: trait `App\Models\Concerns\Sincronizable`, que llena `origen` y pone `sincronizado_en` en nulo en cada edición). La fecha de cambio es el `updated_at` de Laravel.
-- Cada cambio local se registra en `sync_outbox`; un job lo envía cuando hay internet y reintenta si falla.
-- El modo local descarga las citas futuras de su centro periódicamente y la noche anterior.
-- En los conflictos gana el dueño del registro (el que controla ese canal de cupo).
+- **Núcleo genérico en `app/Sync`:** `RegistroSync` (qué tablas viajan), `BandejaSync` (anota en `sync_outbox` solo entidad, id y versión, nunca datos), `ReceptorSync` (aplica filas recibidas), `EmisorBajada` (bajada en el central, cursor con 120 s de solape), `ClienteSync` (HTTP) y `Sincronizador` (orquesta en el local: sube, luego baja). Cada módulo declara sus tablas con `EntidadSync` en su ServiceProvider (`sube`, `baja`, `orden`, `excluir`, `incluir`, `adjuntos`, `alAplicar`); ver `modulos/Citas/Sync/EntidadesCitas.php`.
+- Las tablas que se sincronizan usan **UUID v7** (`HasUuids`) y las columnas `origen` y `sincronizado_en` (migración: `$table->sincronizable()`; modelo: trait `App\Models\Concerns\Sincronizable`, que llena `origen` con `Salud::identidad()` y anota cada cambio en la bandeja). `sincronizado_en` = `updated_at` de la última versión acordada; si `updated_at` es posterior, hay cambios pendientes.
+- **Ids deterministas** para que dos instancias sin conexión creen el mismo registro: `IdDeterminista` (UUID v5 de la clave natural) en centros, servicios y feriados; `Paciente::idPara` (HMAC con `SALUD_RED_CLAVE`, igual en toda la red) para pacientes con CI. MariaDB 10.11 rechaza algunos UUID v8: por eso el nibble de versión es 5.
+- **Conflictos:** si solo un lado cambió, se aplica lo más nuevo; si cambiaron los dos, gana el dueño (`origen`) y el perdedor adopta los datos ganadores. `sync_conflictos` guarda solo nombres de campos. Los errores se guardan como código (`sql-1062`), nunca con el mensaje de la base.
+- **API v1** (`routes/api.php`, `/api/v1/sync/subir|bajar`): solo en el central (middleware `SoloCentral`, que corre antes que `auth` y responde 404 en el local). Un token Sanctum por centro (`Centro` es `Authenticatable`); un centro solo escribe filas de su `centro_id`. La API no pasa por `TrimStrings` ni `ConvertEmptyStringsToNull`.
+- **Configuración del local:** `SALUD_SYNC_URL` (https), `SALUD_SYNC_TOKEN` (de `php artisan salud:sync-token CS-001` en el central) y `SALUD_RED_CLAVE`. Tareas: `salud:sync` cada 2 minutos y `salud:sync --completo` a las 22:30, solo si están configurados.
+- Los cupos no viajan como tabla: se generan igual en ambos lados y el cupo acompaña a su cita como adjunto.
+- **Pruebas:** `tests/Feature/Sync/DosInstanciasTest` usa una segunda base `salud_view_test_central` (se crea sola), cambia de instancia con `enCentral()`, dirige `Http::fake` al kernel real y simula cortes con `Http::failedConnection()`.
 
 ## QR firmado (validación sin internet)
 
@@ -185,7 +189,8 @@ php artisan salud:generar-cupos  # generar la agenda (--dias=14)
 php artisan salud:liberar-cupos  # pasar a ventanilla los cupos en línea no reservados
 php artisan salud:qr-clave       # generar o rotar la clave QR (local: en .env; central: --centro=CS-045)
 php artisan schedule:work        # correr las tareas programadas en desarrollo
-php artisan salud:sync           # (etapa 5) sincronizar manualmente con el central
+php artisan salud:sync           # sincronizar ahora con el central (--completo: bajada desde cero)
+php artisan salud:sync-token CS-001  # (central) emitir el token de un centro (--revocar)
 ```
 
 La base de datos de desarrollo es `salud_view` y la de pruebas `salud_view_test`, ambas en el MariaDB de XAMPP (usuario `root`, sin contraseña, solo en local). MySQL tiene que estar iniciado en el panel de XAMPP.

@@ -3,6 +3,7 @@
 namespace Modulos\Citas;
 
 use App\Support\MenuModulos;
+use App\Sync\RegistroSync;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,7 @@ use Modulos\Citas\Policies\CupoPolicy;
 use Modulos\Citas\Policies\FeriadoPolicy;
 use Modulos\Citas\Policies\HorarioPolicy;
 use Modulos\Citas\Policies\TurnoPolicy;
+use Modulos\Citas\Sync\EntidadesCitas;
 
 /**
  * Módulo Citas: agenda, cupos por canal, ventanilla, cola de turnos y QR firmado.
@@ -41,8 +43,11 @@ class CitasServiceProvider extends ServiceProvider
         $this->app->tag([HorariosDemoSeeder::class, CitasDemoSeeder::class], 'salud.seeders-demo');
     }
 
-    public function boot(MenuModulos $menu): void
+    public function boot(MenuModulos $menu, RegistroSync $sync): void
     {
+        // Tablas del módulo que se sincronizan con el central.
+        EntidadesCitas::registrar($sync);
+
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'citas');
 

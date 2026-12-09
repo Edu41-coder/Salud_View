@@ -55,6 +55,14 @@ class Salud
     }
 
     /**
+     * Quién es esta instalación en la sincronización: el código del centro o "central".
+     */
+    public static function identidad(): string
+    {
+        return self::centro() ?? self::MODO_CENTRAL;
+    }
+
+    /**
      * @return list<string> Nombres de los módulos activos.
      */
     public static function modulos(): array

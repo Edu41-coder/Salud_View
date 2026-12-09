@@ -7,6 +7,7 @@ use App\Http\Controllers\CentroServicioController;
 use App\Http\Controllers\ConsultorioController;
 use App\Http\Controllers\PacienteController;
 use App\Http\Controllers\PersonalController;
+use App\Http\Controllers\SincronizacionController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -42,4 +43,9 @@ Route::middleware('auth')->group(function () {
 
     // Pacientes (compartidos entre centros y módulos).
     Route::resource('pacientes', PacienteController::class)->except(['destroy']);
+
+    // Sincronización con el central.
+    Route::get('sincronizacion', [SincronizacionController::class, 'index'])->name('sincronizacion.index');
+    Route::post('sincronizacion', [SincronizacionController::class, 'sincronizar'])->name('sincronizacion.sincronizar');
+    Route::post('sincronizacion/conflictos/{conflicto}', [SincronizacionController::class, 'revisar'])->whereNumber('conflicto')->name('sincronizacion.revisar');
 });

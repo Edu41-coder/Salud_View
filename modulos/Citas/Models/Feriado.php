@@ -4,9 +4,9 @@ namespace Modulos\Citas\Models;
 
 use App\Enums\Departamento;
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\IdDeterminista;
 use App\Models\Concerns\Sincronizable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -14,11 +14,23 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Feriado extends Model
 {
-    use Auditable, HasUuids, Sincronizable;
+    use Auditable, IdDeterminista, Sincronizable;
 
     protected $table = 'cit_feriados';
 
     protected $fillable = ['fecha', 'descripcion', 'departamento'];
+
+    /**
+     * Un feriado por fecha y alcance (nacional o departamento): el mismo id en todas las instalaciones.
+     */
+    protected function claveDeterminista(): ?string
+    {
+        if (! $this->fecha) {
+            return null;
+        }
+
+        return 'feriado:'.$this->fecha->toDateString().':'.($this->departamento?->value ?? 'nacional');
+    }
 
     protected function casts(): array
     {

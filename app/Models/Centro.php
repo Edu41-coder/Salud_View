@@ -5,24 +5,27 @@ namespace App\Models;
 use App\Enums\Departamento;
 use App\Enums\TipoCentro;
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\AutenticablePorToken;
+use App\Models\Concerns\IdDeterminista;
 use App\Models\Concerns\Sincronizable;
 use App\Support\Salud;
 use Database\Factories\CentroFactory;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
- * Establecimiento de salud.
+ * Establecimiento de salud. Ante el central, cada centro se autentica con su token de sincronización.
  */
-class Centro extends Model
+class Centro extends Model implements Authenticatable
 {
     /** @use HasFactory<CentroFactory> */
-    use Auditable, HasFactory, HasUuids, Sincronizable, SoftDeletes;
+    use Auditable, AutenticablePorToken, HasApiTokens, HasFactory, IdDeterminista, Sincronizable, SoftDeletes;
 
     protected $fillable = [
         'codigo', 'nombre', 'tipo', 'departamento', 'municipio',
@@ -39,6 +42,14 @@ class Centro extends Model
             'longitud' => 'decimal:7',
             'activo' => 'boolean',
         ];
+    }
+
+    /**
+     * El mismo código da el mismo id en el central y en el centro.
+     */
+    protected function claveDeterminista(): ?string
+    {
+        return $this->codigo ? 'centro:'.strtoupper($this->codigo) : null;
     }
 
     protected static function booted(): void

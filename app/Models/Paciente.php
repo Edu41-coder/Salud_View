@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 /**
  * Paciente. Se registra una sola vez y lo comparten todos los centros y módulos.
@@ -43,6 +44,36 @@ class Paciente extends Model
             'sexo' => Sexo::class,
             'idioma' => Idioma::class,
         ];
+    }
+
+    /**
+     * Quien tiene CI recibe el mismo id en todos los centros de la red, aunque lo registren
+     * por separado y sin conexión: así no queda duplicado en el central. El id sale de un
+     * HMAC con la clave de la red (SALUD_RED_CLAVE), de modo que no permite deducir el CI
+     * (el id aparece en las direcciones). Sin CI o sin clave de red, el id es aleatorio.
+     */
+    public function newUniqueId(): string
+    {
+        $clave = (string) config('salud.red_clave');
+
+        if ($this->sin_documento || blank($this->ci) || $clave === '') {
+            return (string) Str::uuid7();
+        }
+
+        return static::idPara($this->ci, (string) $this->ci_complemento, $clave);
+    }
+
+    /**
+     * UUID a partir del CI y la clave de la red (HMAC-SHA256). Lleva la marca de versión 5
+     * (derivado de un nombre): MariaDB 10.11 rechaza algunos UUID de versión 8.
+     */
+    public static function idPara(string $ci, string $complemento, string $clave): string
+    {
+        $h = substr(hash_hmac('sha256', 'paciente|'.strtoupper(trim($ci)).'|'.strtoupper(trim($complemento)), $clave), 0, 32);
+        $h[12] = '5';                                        // versión 5
+        $h[16] = dechex((hexdec($h[16]) & 0x3) | 0x8);          // variante RFC 9562
+
+        return implode('-', [substr($h, 0, 8), substr($h, 8, 4), substr($h, 12, 4), substr($h, 16, 4), substr($h, 20)]);
     }
 
     protected static function booted(): void

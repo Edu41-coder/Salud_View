@@ -69,6 +69,8 @@ class GeneradorCupos
         return Cupo::where('horario_id', $horario->id)
             ->where('fecha', '>=', today()->toDateString())
             ->where('estado', '!=', EstadoCupo::Reservado->value)
+            // Un cupo libre puede tener citas canceladas que lo referencian: esos se conservan.
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('cit_citas')->whereColumn('cit_citas.cupo_id', 'cit_cupos.id'))
             ->delete();
     }
 

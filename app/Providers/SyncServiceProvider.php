@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Providers;
+
+use App\Enums\Rol;
+use App\Models\Centro;
+use App\Models\CentroServicio;
+use App\Models\Consultorio;
+use App\Models\Paciente;
+use App\Models\Personal;
+use App\Models\Servicio;
+use App\Models\User;
+use App\Support\Salud;
+use App\Sync\ClienteSync;
+use App\Sync\EntidadSync;
+use App\Sync\RegistroSync;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Sincronización con el central: tablas del núcleo, permisos y tareas programadas.
+ * Cada módulo registra sus propias tablas en RegistroSync desde su ServiceProvider.
+ *
+ *   baja (central → centro): catálogo (centros, servicios)
+ *   sube (centro → central): configuración del centro y pacientes
+ */
+class SyncServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(RegistroSync::class);
+    }
+
+    public function boot(RegistroSync $registro): void
+    {
+        $registro->registrar(EntidadSync::para(Centro::class)->orden(10)
+            ->baja(fn ($q, Centro $centro) => $q->where('id', $centro->id)));
+        $registro->registrar(EntidadSync::para(Servicio::class)->orden(10)
+            ->baja(fn ($q) => $q));
+
+        $registro->registrar(EntidadSync::para(CentroServicio::class)->orden(20)->sube());
+        $registro->registrar(EntidadSync::para(Consultorio::class)->orden(20)->sube());
+        // Las cuentas de usuario son de cada servidor: su id no viaja.
+        $registro->registrar(EntidadSync::para(Personal::class)->orden(20)->sube()->excluir(['user_id']));
+        $registro->registrar(EntidadSync::para(Paciente::class)->orden(30)->sube()->compartida());
+
+        // Panel de sincronización: el administrador del centro (local) o el central.
+        Gate::define('verSincronizacion', fn (User $user) => Salud::esLocal()
+            ? $user->centro_id !== null && $user->tieneRol(Rol::AdminCentro)
+            : $user->tieneRol(Rol::AdminCentral));
+
+        // En el centro: sincronizar cada 2 minutos y una vez completa por la noche.
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            if (Salud::esLocal() && app(ClienteSync::class)->configurado()) {
+                $schedule->command('salud:sync')->everyTwoMinutes()->withoutOverlapping();
+                $schedule->command('salud:sync --completo')->dailyAt('22:30')->withoutOverlapping();
+            }
+        });
+    }
+}

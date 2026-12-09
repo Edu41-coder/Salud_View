@@ -55,6 +55,7 @@ class PantallasTest extends TestCase
             route('citas.consultorio.index'), route('citas.consultorio.index', ['personal_id' => Personal::first()->id]),
             route('citas.pantalla.index'), route('citas.pantalla.estado'),
             route('citas.qr.index'), route('citas.reservas.index'),
+            route('sincronizacion.index'),
             route('citas.reservas.comprobante', Cita::firstOrFail()),
             route('citas.reservas.create', [Paciente::first(), 'servicio_id' => Servicio::where('codigo', 'MGEN')->value('id')]),
         ];

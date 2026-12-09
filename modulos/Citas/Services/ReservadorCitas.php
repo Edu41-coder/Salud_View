@@ -70,7 +70,7 @@ class ReservadorCitas
                 throw new OperacionNoPermitida('El paciente ya tiene una cita de este servicio ese día.');
             }
 
-            $cita = Cita::create([
+            $cita = new Cita([
                 'cupo_id' => $cupo->id,
                 'paciente_id' => $paciente->id,
                 'centro_id' => $centro->id,
@@ -79,10 +79,12 @@ class ReservadorCitas
                 'prioridad' => $prioridad,
                 'creada_por' => $usuario?->id,
             ]);
-            $cupo->update(['estado' => EstadoCupo::Reservado]);
-
+            // El código corto depende del id: se calcula antes de guardar, en una sola escritura.
+            $cita->id = $cita->newUniqueId();
             $cita->setRelations(['cupo' => $cupo, 'centro' => $centro, 'paciente' => $paciente]);
-            $cita->update(['codigo_corto' => $this->firma->codigoCortoPara($cita)]);
+            $cita->codigo_corto = $this->firma->codigoCortoPara($cita);
+            $cita->save();
+            $cupo->update(['estado' => EstadoCupo::Reservado]);
 
             return $cita;
         });
