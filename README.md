@@ -69,6 +69,9 @@ En el archivo `.env`:
 | `SALUD_SYNC_TOKEN` | `1\|…` | Solo en modo local: token del centro, emitido en el central con `php artisan salud:sync-token CS-001` |
 | `SALUD_NOTIFICACIONES` | `sms,whatsapp` | Canales de aviso al paciente activos (vacío = ninguno; todavía no hay canales instalados) |
 | `SALUD_CITAS_MAX_ACTIVAS` | `3` | Fichas pendientes que puede tener una persona a la vez en el portal |
+| `SALUD_RESPALDO_CARPETA` | `D:\respaldos-salud-view` | Dónde se guardan los respaldos cifrados (fuera de htdocs, mejor en otro disco) |
+| `SALUD_RESPALDO_CLAVE` | `base64:…` | Clave de cifrado de los respaldos (`php artisan salud:respaldo --generar-clave`). Se guarda también en papel. Nunca se sube a Git |
+| `SALUD_RESPALDO_DIAS` / `SALUD_RESPALDO_HORA` | `30` / `23:00` | Cuántos días se conservan y a qué hora se respalda |
 
 ## Estructura
 

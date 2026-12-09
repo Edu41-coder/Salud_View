@@ -14,7 +14,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 4 | QR firmado | Cita con QR validada en ventanilla sin internet | ✅ |
 | 5 | Servidor central y sincronización | Local ↔ central con cortes de conexión simulados | ✅ |
 | 6 | Reserva en línea | Paciente reserva por web y recibe su QR | ✅ |
-| 7 | Piloto municipal | Instalado en un centro real con métricas | ⬜ |
+| 7 | Piloto municipal | Instalado en un centro real con métricas | 🟨 |
 
 ## Tablas que agrega cada etapa
 
@@ -27,6 +27,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 3 | Citas | `cit_citas`, `cit_turnos` |
 | 4 | Citas | `cit_qr_usados`, `cit_claves_qr` (solo en el central) |
 | 5 | Núcleo | `sync_outbox`, `sync_log`, `sync_conflictos`, `personal_access_tokens` (Sanctum) |
+| 7 | Citas | `cit_encuestas` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -238,7 +239,7 @@ Flujo del día, 100 % en la red local:
 - **Avisos:** interfaz `App\Notificaciones\CanalNotificacion` y `Notificador` en el núcleo; los canales se activan con `SALUD_NOTIFICACIONES`. Todavía no hay canales instalados (SMS y WhatsApp necesitan un proveedor y se elegirán para el piloto). El texto del aviso no lleva nombre ni CI; un canal que falla no impide la reserva y se registra sin datos.
 - Las reservas por teléfono y por promotor de salud siguen entrando por la ventanilla (`CanalOrigen::Telefono` y `Promotor`), con cupos presenciales.
 
-## Etapa 7 — Piloto municipal
+## Etapa 7 — Piloto municipal 🟨
 
 **Objetivo:** tener una referencia real para vender a otros municipios.
 
@@ -247,6 +248,35 @@ Flujo del día, 100 % en la red local:
 - Manuales cortos por rol (ventanilla, médico, administrador) y capacitación.
 - Medición antes y después: tiempo de espera, fichas emitidas, inasistencias y satisfacción.
 - Informe del piloto para presentar a otros municipios y a la SEDES.
+
+**Estado (2026-12-09): listo para salir a campo.** Lo que se puede hacer desde el código está hecho y probado (153 pruebas). Falta lo que solo se hace en el centro real: elegir el centro con el municipio, la línea base, la instalación, la capacitación, las ocho semanas de uso y el informe.
+
+Hecho:
+
+- **Guía de instalación** para el técnico municipal ([docs/INSTALACION.md](INSTALACION.md)): hardware mínimo, XAMPP como servicio, base con usuario propio y root con contraseña, VirtualHost fuera de htdocs (`C:\SaludView`), `.env` de producción, Programador de tareas de Windows (`schtasks` cada minuto, como SYSTEM), TV en modo quiosco con sonido, impresora térmica sin diálogo (`--kiosk-printing`), lector USB (distribución de teclado), sobre de claves, verificación final, actualización y problemas frecuentes.
+- **Respaldo diario cifrado** (`salud:respaldo` a las 23:00): mysqldump → gzip → AES-256-GCM por bloques de 1 MiB con número de bloque y marca de final autenticados (un archivo alterado, reordenado o cortado no se descifra). Clave propia `SALUD_RESPALDO_CLAVE`, distinta de `APP_KEY`, que se guarda en papel; retención de 30 días que siempre conserva el último; `salud:restaurar` (o `--descifrar-en`). Probado con una restauración real en una base aparte. Se usó openssl porque el PHP de XAMPP no trae sodium.
+- **`salud:verificar`**: revisión de la instalación con «bien / revisar / falla» (PHP, `APP_DEBUG`, claves, migraciones, centro, latido del programador de tareas, último respaldo, carpeta de respaldos, sincronización y https, espacio en disco; los módulos agregan las suyas, como la clave de los QR).
+- **`salud:usuario`**: crea la primera cuenta de una instalación nueva (antes solo existían las de demostración). Pide la contraseña oculta.
+- **Indicadores** (Citas → Indicadores; admin del centro, o el central eligiendo centro): fichas emitidas y atendidas, no presentados, espera media, mediana y percentil 90, inasistencia a reservas, satisfacción, por canal y por servicio, por día; descarga CSV para Excel (`;`, coma decimal y BOM).
+- **Encuesta de satisfacción anónima** para una tablet de la sala de espera (4 caritas, rol pantalla), que se sincroniza al central.
+- **Manuales por rol** ([ventanilla](manuales/VENTANILLA.md), [consultorio](manuales/CONSULTORIO.md), [administrador](manuales/ADMINISTRADOR.md)) con los textos reales de las pantallas.
+- **Plan del piloto** ([docs/piloto/PLAN_PILOTO.md](piloto/PLAN_PILOTO.md)): cronograma de 12 semanas, indicadores con la misma definición antes y después, muestreo de la línea base con [planilla](piloto/planilla-linea-base.csv) sin nombres, criterios de éxito propuestos, capacitación por rol y riesgos. [Plantilla del informe](piloto/INFORME_PLANTILLA.md) para el municipio y la SEDES.
+- **Privacidad en los logs:** los errores de base de datos se registran sin los valores de la consulta (antes podían dejar un CI o un nombre en `laravel.log`).
+
+Decisiones:
+
+- **https en la red del centro:** no por ahora. Exigiría instalar un certificado propio en cada equipo; la cámara no hace falta porque se usa el lector USB o el código corto. Se reevaluará si un centro necesita validar con celulares.
+- **Instalación fuera de htdocs** (`C:\SaludView` con VirtualHost), en lugar de la subcarpeta de desarrollo.
+- **Paquete de instalación** con `vendor/` y `public/build/` incluidos: en el centro no se instalan Composer, Node ni Git.
+
+Pendiente en campo (no se puede adelantar desde el código):
+
+- [ ] Elegir el centro piloto con el municipio y acordar los criterios de éxito.
+- [ ] Línea base de dos semanas con la planilla.
+- [ ] Instalación con la guía y prueba con impresora térmica, TV y lector reales.
+- [ ] Capacitación por rol y ocho semanas de uso, con visitas de seguimiento.
+- [ ] Informe con la plantilla y presentación al municipio y a la SEDES.
+- [ ] Decisiones pendientes de abajo: hosting del central y proveedor de SMS o WhatsApp.
 
 ---
 

@@ -122,6 +122,14 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - Los cupos no viajan como tabla: se generan igual en ambos lados y el cupo acompaña a su cita como adjunto.
 - **Pruebas:** `tests/Feature/Sync/DosInstanciasTest` usa una segunda base `salud_view_test_central` (se crea sola), cambia de instancia con `enCentral()`, dirige `Http::fake` al kernel real y simula cortes con `Http::failedConnection()`.
 
+### Piloto y mantenimiento (Etapa 7)
+
+- **Respaldos:** `App\Respaldo\Respaldador` (mysqldump → gzip → `CifradoRespaldo`, AES-256-GCM por bloques autenticados) en `SALUD_RESPALDO_CARPETA`, cada noche; los archivos intermedios sin cifrar se borran siempre. La contraseña de la base va por `MYSQL_PWD`, nunca en la línea de comandos. `salud:restaurar` restaura o solo descifra.
+- **Revisión de la instalación:** `App\Support\Diagnostico` (`salud:verificar`). Los módulos agregan sus revisiones con `registrar()`; el programador de tareas deja un latido cada minuto para saber si corre.
+- **Logs:** los `QueryException` se registran solo con el código y la consulta con `?` (`bootstrap/app.php`), porque traen los valores y MariaDB repite el valor duplicado. No registres excepciones con datos de personas.
+- **Indicadores** (`MetricasCitas`, Citas → Indicadores, CSV con `;` y BOM para Excel): solo cifras. Espera = de la emisión del turno al primer llamado. Encuesta anónima en `cit_encuestas` (rol pantalla, tablet de la sala).
+- Documentación de campo: [docs/INSTALACION.md](docs/INSTALACION.md), [docs/manuales/](docs/manuales/) y [docs/piloto/](docs/piloto/). Si cambias una pantalla, revisa que su manual siga diciendo lo mismo.
+
 ### Portal del paciente (Etapa 6)
 
 - Público en `/ficha`, solo en el central (`SoloCentral`). Rutas en `modulos/Citas/routes/portal.php`, lógica en `Services/Portal` (`ReservaEnLinea`, `SesionPortal`), vistas `citas::portal.*` (layout propio para el celular).
@@ -199,6 +207,10 @@ php artisan salud:qr-clave       # generar o rotar la clave QR (local: en .env; 
 php artisan schedule:work        # correr las tareas programadas en desarrollo
 php artisan salud:sync           # sincronizar ahora con el central (--completo: bajada desde cero)
 php artisan salud:sync-token CS-001  # (central) emitir el token de un centro (--revocar)
+php artisan salud:usuario director.cs045 --rol=admin_centro  # primera cuenta de una instalación nueva
+php artisan salud:verificar      # revisar la instalación (configuración, tareas, respaldos, sincronización)
+php artisan salud:respaldo       # respaldo cifrado de la base (--generar-clave para crear la clave)
+php artisan salud:restaurar archivo.sql.gz.cif  # restaurar (--base=otra, --descifrar-en=archivo.sql.gz)
 ```
 
 La base de datos de desarrollo es `salud_view` y la de pruebas `salud_view_test`, ambas en el MariaDB de XAMPP (usuario `root`, sin contraseña, solo en local). MySQL tiene que estar iniciado en el panel de XAMPP.

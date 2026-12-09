@@ -1,0 +1,45 @@
+# Manual del administrador del centro — Salud View
+
+Para el director o responsable del centro (rol **administrador del centro**). Configura el centro, crea las cuentas y revisa los indicadores.
+
+## Al empezar (una sola vez)
+
+En este orden:
+
+1. **Personal:** registra a cada profesional (médicos, enfermeras…).
+2. **Consultorios:** los ambientes donde se atiende.
+3. **Servicios del centro:** activa los servicios (Medicina General, Pediatría…) y la **letra del turno** de cada uno (`A`, `P`…).
+4. **Citas → Horarios de atención:** para cada profesional, día y horario: minutos por atención y cuántos cupos van a cada canal:
+   - **En línea:** los reservan los pacientes por internet.
+   - **Presenciales:** fichas de ventanilla.
+   - **Prioridad:** reservados para emergencias y atención preferente.
+
+   Desde la hora de corte (07:00), los cupos en línea de hoy que nadie reservó pasan a la ventanilla.
+5. **Usuarios:** crea una cuenta por persona (nunca cuentas compartidas) con su rol: ventanilla (admisión), médico (vinculado a su ficha de personal) o pantalla (TV y encuesta).
+6. **Citas → Agenda del día:** comprueba que haya cupos. La agenda se genera sola cada noche para los próximos 14 días; si cambiaste horarios, puedes pulsar **Generar agenda**.
+
+## En el día a día
+
+- **Ausencias del personal:** vacaciones, licencias o capacitaciones. Los cupos de esos días se bloquean solos (no toca los ya reservados: hay que avisar a esos pacientes).
+- **Usuarios:** desactiva la cuenta de quien deja el centro (no se borra, por la bitácora).
+- **Sincronización:** muestra el último envío al central, lo pendiente y los conflictos. Si no hay internet, el centro sigue funcionando y se pone al día solo.
+
+## Indicadores del piloto
+
+**Citas → Indicadores** muestra, para el periodo que elijas:
+
+- Fichas emitidas y atendidas, y cuántos no se presentaron al llamado.
+- **Espera mediana** (la mitad espera menos que eso) y la espera de 9 de cada 10 pacientes. La espera se mide desde que se da la ficha hasta que el consultorio la llama.
+- **Inasistencia a reservas:** reservas por internet o por teléfono a las que la persona no vino.
+- **Satisfacción:** respuestas de la encuesta de la sala de espera («bien» o «muy bien»).
+- Por canal y por servicio.
+
+**Descargar para Excel (CSV)** baja la tabla por día para el informe. Solo contiene cifras, ningún dato de pacientes.
+
+La **encuesta de satisfacción** se abre en una tablet de la sala de espera (Citas → Encuesta de satisfacción, con una cuenta de rol pantalla). Es anónima: un toque por persona.
+
+## Seguridad
+
+- No compartas tu contraseña. Cada persona usa su cuenta.
+- Guarda el **sobre de claves** que deja el técnico (respaldos, QR, base de datos) en un lugar seguro, fuera del servidor.
+- Una vez por semana, el disco de respaldos se lleva fuera del centro (ver la guía de instalación).

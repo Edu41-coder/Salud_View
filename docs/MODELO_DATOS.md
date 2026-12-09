@@ -297,6 +297,20 @@ Clave HMAC de cada centro, **solo en el servidor central** (el local tiene la su
 | clave_anterior 🔒 | text | Nullable. Sigue validando los QR entregados durante una rotación |
 | rotada_en | timestamp | Nullable |
 
+### `cit_encuestas` 🔄 — Etapa 7
+Encuesta de satisfacción anónima de la sala de espera («¿Cómo fue tu atención hoy?»). Sube al central para los indicadores consolidados.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros |
+| fecha | date | Índice con centro_id |
+| puntaje | tinyint | 1 = mal, 2 = regular, 3 = bien, 4 = muy bien |
+| origen, sincronizado_en | | Sincronización |
+| created_at, updated_at | timestamp | |
+
+No guarda quién respondió, ni su turno, ni el equipo. Los indicadores del piloto (`MetricasCitas`) se calculan de `cit_turnos`, `cit_citas` y `cit_encuestas`; no tienen tabla propia.
+
 ---
 
 ## Módulos futuros (esbozo, sin fecha)

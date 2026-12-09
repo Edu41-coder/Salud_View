@@ -55,6 +55,22 @@ return [
     'notificaciones' => array_values(array_filter(array_map('trim', explode(',', (string) env('SALUD_NOTIFICACIONES', ''))))),
 
     /*
+    | Respaldo diario de la base de datos (php artisan salud:respaldo, programado a las 23:00).
+    | La carpeta debe estar fuera de htdocs; mejor en otro disco. La clave cifra los
+    | respaldos: sin ella no se pueden restaurar, así que se guarda también fuera del equipo
+    | (en papel, en un sobre cerrado). Se genera con "php artisan salud:respaldo --generar-clave".
+    */
+    'respaldo' => [
+        'carpeta' => env('SALUD_RESPALDO_CARPETA', storage_path('respaldos')),
+        'clave' => env('SALUD_RESPALDO_CLAVE'),
+        'dias' => (int) env('SALUD_RESPALDO_DIAS', 30),
+        'hora' => env('SALUD_RESPALDO_HORA', '23:00'),
+        // Rutas de las herramientas; vacías = las de XAMPP o las del PATH.
+        'mysqldump' => env('SALUD_RESPALDO_MYSQLDUMP'),
+        'mysql' => env('SALUD_RESPALDO_MYSQL'),
+    ],
+
+    /*
     | Catálogo de módulos disponibles: nombre => ServiceProvider.
     | Para agregar un módulo nuevo, regístralo aquí.
     */

@@ -2,8 +2,12 @@
 
 namespace Modulos\Citas;
 
+use App\Enums\Rol;
 use App\Http\Middleware\SoloCentral;
+use App\Models\User;
+use App\Support\Diagnostico;
 use App\Support\MenuModulos;
+use App\Support\Salud;
 use App\Sync\RegistroSync;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
@@ -61,6 +65,16 @@ class CitasServiceProvider extends ServiceProvider
         Gate::policy(Feriado::class, FeriadoPolicy::class);
         Gate::policy(Turno::class, TurnoPolicy::class);
         Gate::policy(Cita::class, CitaPolicy::class);
+
+        // Indicadores del piloto: el administrador de su centro, o el central de cualquiera.
+        Gate::define('citas.metricas', fn (User $user) => $user->tieneRol(Rol::AdminCentral)
+            || ($user->tieneRol(Rol::AdminCentro) && $user->centro_id !== null));
+
+        // Revisión de la instalación (salud:verificar): la clave de los QR del centro.
+        $this->callAfterResolving(Diagnostico::class, fn (Diagnostico $diagnostico) => $diagnostico->registrar(fn () => Salud::esLocal()
+            ? [['Clave de los QR', filled(config('citas.qr.clave')) ? Diagnostico::OK : Diagnostico::ERROR,
+                filled(config('citas.qr.clave')) ? 'Configurada' : 'Falta SALUD_QR_KEY: php artisan salud:qr-clave']]
+            : []));
 
         Route::middleware(['web', 'auth'])
             ->prefix('citas')

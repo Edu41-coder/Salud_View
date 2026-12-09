@@ -4,8 +4,10 @@ use Illuminate\Support\Facades\Route;
 use Modulos\Citas\Http\Controllers\AgendaController;
 use Modulos\Citas\Http\Controllers\BloqueoController;
 use Modulos\Citas\Http\Controllers\ConsultorioController;
+use Modulos\Citas\Http\Controllers\EncuestaController;
 use Modulos\Citas\Http\Controllers\FeriadoController;
 use Modulos\Citas\Http\Controllers\HorarioController;
+use Modulos\Citas\Http\Controllers\MetricasController;
 use Modulos\Citas\Http\Controllers\PantallaController;
 use Modulos\Citas\Http\Controllers\QrController;
 use Modulos\Citas\Http\Controllers\ReservaController;
@@ -54,3 +56,9 @@ Route::get('reservas/nueva/{paciente}', [ReservaController::class, 'create'])->n
 Route::post('reservas/nueva/{paciente}', [ReservaController::class, 'store'])->name('reservas.store');
 Route::get('reservas/{cita}/comprobante', [ReservaController::class, 'comprobante'])->name('reservas.comprobante');
 Route::post('reservas/{cita}/cancelar', [ReservaController::class, 'cancelar'])->name('reservas.cancelar');
+
+// Piloto: encuesta de satisfacción (tablet de la sala de espera) e indicadores.
+Route::get('encuesta', [EncuestaController::class, 'index'])->name('encuesta.index');
+Route::post('encuesta', [EncuestaController::class, 'store'])->middleware('throttle:30,1')->name('encuesta.store');
+Route::get('indicadores', [MetricasController::class, 'index'])->name('metricas.index');
+Route::get('indicadores/csv', [MetricasController::class, 'csv'])->name('metricas.csv');

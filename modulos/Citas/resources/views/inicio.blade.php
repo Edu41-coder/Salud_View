@@ -11,6 +11,8 @@
         ['viewAny', Cita::class, 'citas.reservas.index', 'Citas reservadas', 'Reservas para otro día con comprobante y QR.'],
         ['consultorio', Turno::class, 'citas.consultorio.index', 'Consultorio', 'Llamar, atender y cerrar los turnos de la cola.'],
         ['pantalla', Turno::class, 'citas.pantalla.index', 'Pantalla de turnos', 'Para la TV del pasillo: números y consultorios, sin nombres.'],
+        ['pantalla', Turno::class, 'citas.encuesta.index', 'Encuesta de satisfacción', 'Para una tablet en la sala de espera: un toque, anónima.'],
+        ['citas.metricas', null, 'citas.metricas.index', 'Indicadores', 'Espera, fichas, inasistencias y satisfacción, con descarga para Excel.'],
         ['viewAny', Cupo::class, 'citas.agenda.index', 'Agenda del día', 'Cupos de cada profesional por canal y estado.'],
         ['viewAny', Horario::class, 'citas.horarios.index', 'Horarios de atención', 'Días, horas y cupos de cada profesional.'],
         ['viewAny', Bloqueo::class, 'citas.bloqueos.index', 'Ausencias del personal', 'Vacaciones, capacitaciones y licencias.'],

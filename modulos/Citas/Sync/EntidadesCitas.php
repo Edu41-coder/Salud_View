@@ -12,6 +12,7 @@ use Modulos\Citas\Enums\EstadoCita;
 use Modulos\Citas\Enums\EstadoCupo;
 use Modulos\Citas\Models\Bloqueo;
 use Modulos\Citas\Models\Cita;
+use Modulos\Citas\Models\Encuesta;
 use Modulos\Citas\Models\Feriado;
 use Modulos\Citas\Models\Horario;
 use Modulos\Citas\Models\Turno;
@@ -22,7 +23,7 @@ use Modulos\Citas\Services\GeneradorCupos;
  * Tablas del módulo Citas que se sincronizan con el central.
  *
  *   baja: feriados (los administra el central) y las citas del centro (las en línea, Etapa 6)
- *   sube: horarios, ausencias, citas y turnos del centro
+ *   sube: horarios, ausencias, citas, turnos y encuestas de satisfacción del centro
  *
  * Los cupos no viajan como tabla: cada lado los genera con los mismos ids (UUID v5) a partir
  * de los horarios, y su estado se deduce de las citas que llegan.
@@ -55,6 +56,7 @@ class EntidadesCitas
             ->alAplicar(fn (array $fila, ?array $anterior) => self::actualizarCupo($fila, $anterior)));
 
         $registro->registrar(EntidadSync::para(Turno::class)->orden(70)->sube());
+        $registro->registrar(EntidadSync::para(Encuesta::class)->orden(70)->sube());
     }
 
     /**

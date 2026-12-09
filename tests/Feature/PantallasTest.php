@@ -59,6 +59,8 @@ class PantallasTest extends TestCase
             route('citas.qr.index'), route('citas.reservas.index'),
             route('sincronizacion.index'),
             route('citas.reservas.comprobante', Cita::firstOrFail()),
+            route('citas.encuesta.index'), route('citas.metricas.index'),
+            route('citas.metricas.index', ['desde' => today()->subDays(7)->toDateString(), 'hasta' => today()->addDays(7)->toDateString()]),
             route('citas.reservas.create', [Paciente::first(), 'servicio_id' => Servicio::where('codigo', 'MGEN')->value('id')]),
         ];
 
@@ -78,6 +80,7 @@ class PantallasTest extends TestCase
             route('usuarios.index'), route('usuarios.create'),
             route('usuarios.edit', User::where('usuario', 'ventanilla')->sole()),
             route('citas.feriados.index'), route('citas.feriados.create'),
+            route('citas.metricas.index'), route('citas.metricas.index', ['centro' => Centro::where('codigo', 'CS-001')->value('id')]),
         ] as $url) {
             $this->get($url)->assertOk();
         }
