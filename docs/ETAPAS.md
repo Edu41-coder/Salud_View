@@ -1,0 +1,210 @@
+# Etapas de desarrollo — Salud View
+
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado.
+Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las siguientes agregan los canales en línea.
+
+Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
+
+| # | Etapa | Resultado demostrable | Estado |
+|---|---|---|---|
+| 0 | Fundamentos | Laravel funcionando con estructura modular, modos central/local y mapa de datos | ✅ |
+| 1 | Núcleo y catálogos | Centros, servicios, personal, horarios, pacientes y usuarios con roles | ⬜ |
+| 2 | Agenda y cupos | Cupos generados desde los horarios y repartidos por canal | ⬜ |
+| 3 | Ventanilla y cola local | **Centro atendiendo sin internet:** ticket, pantalla, llamado | ⬜ |
+| 4 | QR firmado | Cita con QR validada en ventanilla sin internet | ⬜ |
+| 5 | Servidor central y sincronización | Local ↔ central con cortes de conexión simulados | ⬜ |
+| 6 | Reserva en línea | Paciente reserva por web y recibe su QR | ⬜ |
+| 7 | Piloto municipal | Instalado en un centro real con métricas | ⬜ |
+
+## Tablas que agrega cada etapa
+
+| Etapa | Dónde | Tablas |
+|---|---|---|
+| 0 | Laravel | Base `salud_view`; tablas internas (`users`, `sessions`, `jobs`, `cache`, `migrations`) |
+| 1 | Núcleo | `centros`, `servicios`, `personal`, `pacientes`, `roles`/permisos, `auditoria` |
+| 1 | Citas | `cit_horarios` |
+| 2 | Citas | `cit_cupos`, `cit_feriados`, `cit_bloqueos` |
+| 3 | Citas | `cit_citas`, `cit_turnos` |
+| 4 | Citas | `cit_qr_usados` (+ clave QR en `centros`) |
+| 5 | Núcleo | `sync_outbox`, `sync_log`, `sync_conflictos` |
+
+Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
+
+---
+
+## Etapa 0 — Fundamentos ✅
+
+**Objetivo:** dejar una base limpia, reproducible y preparada para módulos.
+
+- Repositorio Git, archivo `LICENSE` (AGPL-3.0), `README.md` y `.gitignore` (excluyendo `.env` y claves).
+- Instalación de Laravel. Como `composer create-project` exige una carpeta vacía, se instala en una carpeta temporal y luego se mueve aquí.
+- Conexión a MariaDB de XAMPP (driver `mariadb`) y creación de la base `salud_view` con `utf8mb4`.
+- `.env.example` con `SALUD_MODO`, `SALUD_CENTRO`, `SALUD_MODULOS`, `SALUD_QR_KEY` y `APP_TIMEZONE=America/La_Paz`.
+- `config/salud.php` y el registro de rutas según el modo.
+- **Estructura modular:** carpeta `modulos/`, autoload PSR-4 `Modulos\\`, un cargador que registra solo los módulos activos en `SALUD_MODULOS`, y el esqueleto vacío de `modulos/Citas/`.
+- **Mapa de datos** en `docs/MODELO_DATOS.md`: todas las tablas del núcleo y del módulo Citas, con sus relaciones (incluido un esbozo de Historia Clínica y Farmacia, para que el núcleo ya las contemple).
+- Tailwind + Alpine.js compilados con Vite (sin CDN) y layout base en español.
+- Pruebas configuradas y un primer test que pase.
+
+**Requisitos en la PC de desarrollo:** XAMPP con MySQL iniciado, Composer y **Node.js LTS** (solo para compilar los estilos).
+
+**Terminado cuando:** la página de inicio carga en ambos modos, el módulo Citas se activa y desactiva desde `.env`, y `php artisan test` pasa.
+
+**Resultado (2026-12-08):** Laravel 13.46 sobre MariaDB, 9 pruebas pasando (modos, configuración inválida, activación de módulos). Notas:
+- El `.htaccess` de la raíz impide que Apache sirva `.env` y el código fuente desde `htdocs`.
+- Por Apache en la subcarpeta `http://localhost/Salud_View/` Laravel responde 404: en desarrollo se usa `php artisan serve`; el VirtualHost que apunta a `public/` se documenta en la guía de instalación (Etapa 7).
+
+## Etapa 1 — Núcleo y catálogos
+
+**Objetivo:** los datos maestros compartidos por todos los módulos, más los horarios del módulo Citas.
+
+- **Núcleo** (UUID v7): `Centro` (código, nombre, municipio, departamento, nivel), `Servicio` (Medicina General, Pediatría, Odontología, Ginecología…), `Personal` (médicos y enfermeras), `Paciente` (CI + complemento + expedición, nombres, fecha de nacimiento, sexo, celular, idioma preferido).
+- Usuarios con roles: `admin_central`, `admin_centro`, `admision`, `medico`, `pantalla`.
+- Bitácora de auditoría (quién vio o cambió qué), preparada para los datos clínicos futuros.
+- **Módulo Citas:** `Horario` (médico, servicio, días, hora de inicio y fin, duración de la atención).
+- Inicio de sesión y pantallas de administración (CRUD) para el `admin_centro`.
+- Seeders con un centro de ejemplo, 3 servicios, 4 médicos y 50 pacientes ficticios.
+
+**Terminado cuando:** un administrador de centro puede dar de alta un médico con su horario y registrar un paciente.
+
+## Etapa 2 — Agenda y cupos
+
+**Objetivo:** convertir los horarios en cupos reservables.
+
+- Comando `salud:generar-cupos` que crea los cupos de los próximos N días.
+- Reparto por canal según la configuración de cada servicio:
+
+  | Médico X, lunes | Cupos | Quién los controla |
+  |---|---|---|
+  | En línea (web/WhatsApp) | 8 | Servidor central |
+  | Presencial (ventanilla) | 10 | Servidor local |
+  | Emergencias / prioridad | 2 | Servidor local |
+
+- Bloqueos: feriados nacionales y departamentales, vacaciones o ausencia de un médico.
+- Hora de corte y job de **liberación**: los cupos `online` no confirmados pasan a `presencial`.
+- Vista de agenda por servicio y médico.
+
+**Terminado cuando:** se generan los cupos de una semana y la liberación funciona en las pruebas.
+
+## Etapa 3 — Ventanilla y cola local (sin internet) ⭐ primer hito vendible
+
+**Objetivo:** reemplazar la fila de madrugada dentro del centro.
+
+- **Ventanilla (`admision`):** buscar o registrar al paciente por CI → elegir servicio → asignar un cupo presencial → emitir el **turno** (`A-015`).
+- **Ticket impreso** en impresora térmica de 58/80 mm (vía impresión del navegador, sin drivers especiales), con número, servicio, consultorio y hora estimada.
+- **Pantalla de turnos (`pantalla`):** vista a pantalla completa para TV, con el turno actual y los siguientes por consultorio, y aviso por voz (Web Speech API del navegador, en español).
+- **Consultorio (`medico`):** lista de espera y botones *llamar siguiente*, *volver a llamar*, *ausente* y *atendido*. *Atendido* emite el evento `CitaAtendida`, que usará el futuro módulo Historia Clínica.
+- Prioridad para embarazadas, adultos mayores, personas con discapacidad y emergencias.
+- Indicadores del día: atendidos, ausentes y tiempo promedio de espera.
+
+Flujo del día, 100 % en la red local:
+
+1. El paciente llega y la ventanilla escanea su QR o lo registra.
+2. Recibe un ticket impreso con su número (`A-015`).
+3. La pantalla del pasillo muestra los turnos y los anuncia por voz.
+4. El médico llama al siguiente desde su PC.
+5. Opcional, si hay conexión: un SMS o WhatsApp avisa "faltan 3 turnos" (etapa 6+).
+
+**Terminado cuando:** con el cable de internet desconectado, un paciente pasa de la ventanilla a la pantalla y al consultorio sin errores.
+
+## Etapa 4 — QR firmado
+
+**Objetivo:** validar citas sin conexión, sin posibilidad de falsificarlas y **sin exponer datos personales**.
+
+- Formato: `SV1|cita_id|centro|fecha|hora|firma`. **El CI no va en el QR**: entra solo en el cálculo de la firma (ver CLAUDE.md).
+
+  ```
+  QR:     SV1|a3f9c2e1|CS-045|2026-12-15|08:30|K7pX2mQ9vL4nR8tY
+  firma = HMAC( datos de la cita + CI )   ← el CI entra en el cálculo, pero no viaja en el QR
+  ```
+
+- Servicio `modulos/Citas/Services/Qr/`: firmar, validar y generar el código corto de respaldo.
+- Gestión de claves por centro: generación, almacenamiento cifrado en el central, `SALUD_QR_KEY` en el local y procedimiento de rotación.
+- Tabla `cit_qr_usados` para impedir que un QR se use dos veces.
+- Ventanilla: campo de escaneo (lector USB), lectura con cámara (`html5-qrcode` local) e ingreso manual del código corto.
+  - **Cita sincronizada:** muestra nombre y CI desde la base local para compararlos con el carnet.
+  - **Cita no sincronizada:** pide escribir el CI del carnet físico y verifica la firma con él.
+- Al validar, el QR se convierte directamente en un turno de la cola (se conecta con la etapa 3).
+- Pruebas: QR válido, campo alterado, CI equivocado, otro centro, otra fecha, ya usado y clave equivocada.
+
+| | CI a la vista | **CI dentro de la firma** ✅ elegido |
+|---|---|---|
+| Privacidad si alguien encuentra el QR | ❌ Ve el carnet | ✅ No ve nada personal |
+| Funciona sin internet | ✅ | ✅ |
+| Comprueba que la cita es de quien la presenta | Solo a ojo | ✅ Con la firma |
+| QR más pequeño y fácil de leer | — | ✅ |
+
+**Terminado cuando:** un QR generado se valida sin internet (con la cita sincronizada y sin sincronizar) y cualquier alteración se rechaza.
+
+## Etapa 5 — Servidor central y sincronización
+
+**Objetivo:** conectar los centros con el central sin depender de una conexión estable.
+
+- API REST versionada (`/api/v1/sync`) con un token Sanctum por centro.
+- `sync_outbox` en el local, con envío por lotes, reintentos con espera creciente e idempotencia por UUID. Es un servicio del **núcleo**, de modo que los módulos futuros lo reutilizan.
+- Descarga de citas `online` futuras del centro; job programado cada pocos minutos y uno completo de noche.
+- Comando `salud:sync`, panel de estado de sincronización (último envío, pendientes, errores) y registro de conflictos.
+- Pruebas con cortes simulados: cambios hechos durante la desconexión que se reconcilian al volver.
+
+**Terminado cuando:** dos instancias (central y local) intercambian datos correctamente tras cortes de conexión simulados.
+
+## Etapa 6 — Reserva en línea
+
+**Objetivo:** que el paciente obtenga su ficha sin ir a hacer fila.
+
+- Portal web liviano y adaptado a celular: CI + fecha de nacimiento → centro → servicio → cupo disponible → confirmación.
+- Comprobante con QR y código corto, descargable como imagen o PDF.
+- Mis citas: consultar y cancelar (el cupo cancelado se libera).
+- Protección contra abuso: límite de citas activas por CI, *rate limiting* y captcha propio (sin servicios externos).
+- Preparación de canales futuros a través de una interfaz `CanalNotificacion` intercambiable:
+
+  | Canal | Necesita | Para quién |
+  |---|---|---|
+  | Web / WhatsApp | Internet del paciente | Zonas urbanas |
+  | SMS | Señal de celular básica | Periurbano y rural |
+  | Llamada a una central o al centro | Teléfono | Adultos mayores |
+  | Promotor de salud | Reserva en nombre del paciente | Comunidades rurales |
+  | Ventanilla | Nada | Todos (cupos presenciales) |
+
+**Terminado cuando:** un paciente reserva desde el celular, la cita se sincroniza al centro y se valida en ventanilla.
+
+## Etapa 7 — Piloto municipal
+
+**Objetivo:** tener una referencia real para vender a otros municipios.
+
+- Guía de instalación del servidor local (paso a paso para un técnico municipal) y script de respaldo diario de la base de datos.
+- Hardware mínimo por centro: PC o mini-PC, router, impresora térmica de tickets, TV como pantalla y lector USB de QR.
+- Manuales cortos por rol (ventanilla, médico, administrador) y capacitación.
+- Medición antes y después: tiempo de espera, fichas emitidas, inasistencias y satisfacción.
+- Informe del piloto para presentar a otros municipios y a la SEDES.
+
+---
+
+## Módulos futuros
+
+Se agregan en `modulos/` sin tocar el núcleo ni el módulo Citas. Cada uno se activa por centro (`SALUD_MODULOS`) y se puede vender por separado (implementación, capacitación y soporte).
+
+```
+Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► Farmacia
+                        (consulta, CIE-10)                 (dispensación,
+                                                            descuenta stock)
+```
+
+- **Historia Clínica** (`hcl_`): consultas, diagnósticos CIE-10, signos vitales, recetas. Son los datos más sensibles: cifrado, auditoría de accesos y cumplimiento de la Norma Técnica del Expediente Clínico del Ministerio de Salud.
+- **Farmacia** (`far_`): catálogo según la LINAME, inventario por lote y vencimiento, dispensación de recetas, alertas de stock y relación con la CEASS.
+- Otros: reportes automáticos SNIS/SUS, notificaciones por WhatsApp/SMS, reserva por promotor de salud, interfaz en quechua, aymara y guaraní.
+
+## Decisiones tomadas
+
+| Decisión | Resultado |
+|---|---|
+| Framework | Laravel sobre XAMPP (Apache + PHP + MariaDB) |
+| Licencia | AGPL-3.0 |
+| Arquitectura | Núcleo + módulos en `modulos/`, activables por centro |
+| Datos en el QR | El CI no va en el QR: solo entra en la firma |
+| Base de datos | Se crea por migraciones etapa por etapa; mapa completo desde la Etapa 0 |
+
+## Decisiones pendientes
+
+- **Hosting del servidor central:** nube nacional, servidor del municipio o un proveedor elegido por el cliente.
+- **Proveedor de SMS y WhatsApp** para la etapa 6+ (costos y requisitos de cuenta empresarial).

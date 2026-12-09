@@ -1,0 +1,5 @@
+Quedan tres decisiones pendientes, anotadas al final de ETAPAS.md. No hace falta resolverlas ahora:
+
+Carnet dentro del QR: cualquiera que escanee el QR podría ver el carnet. Hay que decidirlo antes de la etapa 4.
+Dónde se aloja el servidor central.
+Qué proveedor usar para SMS y WhatsApp

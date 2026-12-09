@@ -1,0 +1,71 @@
+# Salud View
+
+Sistema modular de gestión para centros de salud públicos de Bolivia (1er y 2do nivel).
+
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Módulos previstos: Historia Clínica y Farmacia.
+
+> Estado: en desarrollo, Etapa 0 (fundamentos). Plan completo en [docs/ETAPAS.md](docs/ETAPAS.md).
+
+## Principios
+
+- **El centro de salud nunca depende de internet para atender.** Ventanilla, cola, pantalla de turnos y validación de QR funcionan solo con la red local.
+- **Software libre** (AGPL-3.0), sin servicios cerrados obligatorios ni recursos de CDN.
+- **Hardware modesto:** corre en una PC básica con XAMPP.
+
+## Requisitos
+
+| Herramienta | Versión | Dónde se necesita |
+|---|---|---|
+| PHP | 8.3 o superior | Desarrollo y centros |
+| MariaDB / MySQL | MariaDB 10.11+ | Desarrollo y centros |
+| Composer | 2.x | Desarrollo y centros |
+| Node.js | LTS | **Solo desarrollo** (compilar estilos) |
+
+XAMPP trae PHP, MariaDB y Apache.
+
+## Instalación (desarrollo)
+
+```bash
+composer install
+npm install
+cp .env.example .env          # en PowerShell: copy .env.example .env
+php artisan key:generate
+php artisan migrate           # crea la base salud_view si no existe
+npm run build
+php artisan serve             # http://localhost:8000
+```
+
+Para desarrollar con recarga automática de estilos: `composer run dev`.
+
+Pruebas (requieren la base `salud_view_test` en MariaDB):
+
+```bash
+php artisan test
+```
+
+## Configuración
+
+En el archivo `.env`:
+
+| Variable | Valores | Para qué |
+|---|---|---|
+| `SALUD_MODO` | `central` / `local` | `central`: servidor en la nube. `local`: servidor dentro del centro de salud |
+| `SALUD_CENTRO` | p. ej. `CS-045` | Código del centro (obligatorio en modo local) |
+| `SALUD_MODULOS` | p. ej. `citas` | Módulos activos, separados por comas |
+| `SALUD_QR_KEY` | clave secreta | Firma de los QR (Etapa 4). Nunca se sube a Git |
+
+## Estructura
+
+```
+app/        Núcleo compartido (pacientes, centros, personal, usuarios, sincronización)
+modulos/    Módulos activables por centro (Citas; luego Historia Clínica, Farmacia)
+docs/       Etapas de desarrollo y modelo de datos
+```
+
+## Seguridad en XAMPP
+
+Si el proyecto está dentro de `htdocs`, el archivo `.htaccess` de la raíz impide que Apache sirva `.env`, `vendor/` o el código fuente: todo se redirige a `public/`. En producción se recomienda un VirtualHost con `DocumentRoot` apuntando a `public/`.
+
+## Licencia
+
+[GNU Affero General Public License v3.0 o posterior](LICENSE). Quien modifique este sistema y lo ofrezca como servicio web debe publicar sus cambios bajo la misma licencia.

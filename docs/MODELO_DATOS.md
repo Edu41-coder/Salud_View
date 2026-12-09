@@ -1,0 +1,287 @@
+# Modelo de datos — Salud View
+
+Mapa completo de la base de datos `salud_view` (MariaDB, `utf8mb4`). Las tablas se crean con migraciones en la etapa indicada; este documento se actualiza cuando cambia una migración.
+
+## Convenciones
+
+- **Clave primaria:** UUID v7 (`HasUuids`) en todas las tablas del dominio, para que los registros creados en el central y en cada centro nunca choquen. Las tablas internas de Laravel mantienen su clave original.
+- **Prefijos:** el núcleo no lleva prefijo; el módulo Citas usa `cit_`, Historia Clínica `hcl_` y Farmacia `far_`.
+- **Columnas de sincronización** (tablas marcadas con 🔄): `origen` (`central` / código del centro), `sincronizado_en` (nullable), además de `created_at` y `updated_at` de Laravel.
+- **Borrado:** las tablas del dominio usan *soft deletes* (`deleted_at`). Los datos de salud no se borran físicamente.
+- **Datos sensibles** (🔒): se guardan cifrados con el cifrado de Laravel (`encrypted` cast).
+
+## Diagrama general
+
+```mermaid
+erDiagram
+    centros ||--o{ centro_servicio : ofrece
+    servicios ||--o{ centro_servicio : "se ofrece en"
+    centros ||--o{ consultorios : tiene
+    centros ||--o{ personal : emplea
+    centros ||--o{ users : "trabajan en"
+    personal |o--o| users : "accede como"
+
+    personal ||--o{ cit_horarios : atiende
+    servicios ||--o{ cit_horarios : en
+    consultorios ||--o{ cit_horarios : en
+    cit_horarios ||--o{ cit_cupos : genera
+    cit_cupos ||--o| cit_citas : "se asigna a"
+    pacientes ||--o{ cit_citas : reserva
+    cit_citas ||--o| cit_turnos : "se convierte en"
+    cit_citas ||--o| cit_qr_usados : "se valida con"
+
+    cit_citas ||--o| hcl_consultas : "CitaAtendida (futuro)"
+    pacientes ||--o{ hcl_consultas : tiene
+    hcl_consultas ||--o{ hcl_recetas : emite
+    hcl_recetas ||--o{ far_dispensaciones : "RecetaEmitida (futuro)"
+```
+
+---
+
+## Núcleo (`app/`)
+
+### `centros` 🔄 — Etapa 1
+Establecimientos de salud. Se crean en el central y se descargan a cada centro.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| codigo | varchar(20) | Único. Ej.: `CS-045` |
+| nombre | varchar(150) | |
+| nivel | tinyint | 1, 2 o 3 |
+| tipo | varchar(40) | `centro_salud`, `hospital_basico`, `hospital_general`… |
+| departamento | varchar(30) | `LP`, `CB`, `SC`, `OR`, `PT`, `CH`, `TJ`, `BN`, `PD` |
+| municipio | varchar(80) | |
+| direccion, telefono | varchar | Nullable |
+| latitud, longitud | decimal(10,7) | Nullable |
+| qr_clave 🔒 | text | Clave HMAC del centro (Etapa 4). Solo en el central |
+| qr_clave_version | smallint | Para rotar la clave |
+| activo | boolean | |
+
+### `servicios` — Etapa 1
+Catálogo nacional de servicios (Medicina General, Pediatría, Odontología, Ginecología…).
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| codigo | varchar(20) | Único |
+| nombre | varchar(100) | |
+| activo | boolean | |
+
+### `centro_servicio` 🔄 — Etapa 1
+Qué servicios ofrece cada centro y cómo se numeran sus turnos.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros |
+| servicio_id | uuid | FK → servicios |
+| prefijo_turno | char(2) | Letra del turno: `A` → `A-015` |
+| activo | boolean | Único: (centro_id, servicio_id) |
+
+### `consultorios` 🔄 — Etapa 1
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros |
+| nombre | varchar(60) | Ej.: "Consultorio 3" (se muestra en la pantalla de turnos) |
+| activo | boolean | |
+
+### `personal` 🔄 — Etapa 1
+Médicos, enfermeras y demás profesionales.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros |
+| user_id | bigint | FK → users, nullable (no todo el personal usa el sistema) |
+| ci | varchar(20) | |
+| nombres, apellidos | varchar(100) | |
+| profesion | varchar(40) | `medico`, `enfermera`, `odontologo`… |
+| matricula_profesional | varchar(30) | Nullable |
+| activo | boolean | |
+
+### `pacientes` 🔄 — Etapa 1
+Un paciente se registra **una sola vez** y lo comparten todos los módulos.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| ci | varchar(20) | Nullable (niños y personas sin documento) |
+| ci_complemento | varchar(5) | Nullable. Ej.: `1B` |
+| ci_expedido | char(2) | Nullable. `LP`, `CB`, `SC`… |
+| sin_documento | boolean | Si no tiene CI se le asigna `codigo_temporal` |
+| codigo_temporal | varchar(20) | Nullable, único |
+| nombres | varchar(100) | |
+| apellido_paterno, apellido_materno | varchar(60) | Nullable (uno de los dos puede faltar) |
+| fecha_nacimiento | date | |
+| sexo | char(1) | `F`, `M` |
+| celular | varchar(20) | Nullable |
+| idioma | char(2) | `es`, `qu`, `ay`, `gn` |
+| direccion | varchar(200) | Nullable |
+| centro_registro_id | uuid | FK → centros: dónde se registró |
+
+Índice único: (ci, ci_complemento) cuando `ci` no es nulo.
+
+### `users` — Etapa 0 (Laravel) + Etapa 1
+Tabla de Laravel, ampliada con `centro_id` (nullable para `admin_central`) y `activo`.
+
+### Roles y permisos — Etapa 1
+Tablas de `spatie/laravel-permission` (MIT): `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`.
+Roles: `admin_central`, `admin_centro`, `admision`, `medico`, `pantalla`.
+
+### `auditoria` — Etapa 1
+Quién vio o cambió qué. Indispensable para la futura Historia Clínica.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| user_id | bigint | FK → users |
+| centro_id | uuid | Nullable |
+| accion | varchar(30) | `ver`, `crear`, `editar`, `eliminar`, `validar_qr`… |
+| entidad | varchar(60) | Ej.: `paciente`, `cit_cita` |
+| entidad_id | uuid | |
+| detalle | json | Campos cambiados (nunca datos clínicos en claro) |
+| ip | varchar(45) | |
+| created_at | timestamp | Solo inserción; nunca se edita |
+
+### Sincronización — Etapa 5
+
+| Tabla | Para qué |
+|---|---|
+| `sync_outbox` | Cambios locales pendientes de enviar: `entidad`, `entidad_id`, `operacion`, `payload` (json), `intentos`, `proximo_intento`, `enviado_en` |
+| `sync_log` | Historial de cada sincronización: inicio, fin, enviados, recibidos, errores |
+| `sync_conflictos` | Registros en los que el central y el local no coinciden, para revisión |
+
+### Tablas internas de Laravel — Etapa 0
+`users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations`. En la Etapa 5 se agrega `personal_access_tokens` (Sanctum).
+
+---
+
+## Módulo Citas (`modulos/Citas/`, prefijo `cit_`)
+
+### `cit_horarios` 🔄 — Etapa 1
+Plantilla semanal de atención de un profesional.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros |
+| personal_id | uuid | FK → personal |
+| servicio_id | uuid | FK → servicios |
+| consultorio_id | uuid | FK → consultorios |
+| dia_semana | tinyint | 1 = lunes … 7 = domingo |
+| hora_inicio, hora_fin | time | |
+| duracion_min | smallint | Minutos por atención |
+| cupos_online | smallint | Reparto por canal |
+| cupos_presencial | smallint | |
+| cupos_prioridad | smallint | |
+| vigente_desde | date | |
+| vigente_hasta | date | Nullable |
+
+### `cit_cupos` 🔄 — Etapa 2
+Cada espacio de atención reservable. Los genera `salud:generar-cupos`.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| horario_id | uuid | FK → cit_horarios |
+| centro_id, personal_id, servicio_id, consultorio_id | uuid | Copiados del horario para consultar rápido |
+| fecha | date | |
+| hora | time | |
+| canal | varchar(12) | `online`, `presencial`, `prioridad` |
+| estado | varchar(12) | `libre`, `reservado`, `bloqueado` |
+| liberado_en | timestamp | Nullable: cuándo pasó de `online` a `presencial` |
+
+Índice único: (horario_id, fecha, hora). Índice: (centro_id, servicio_id, fecha, canal, estado).
+
+### `cit_feriados` — Etapa 2
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| fecha | date | |
+| descripcion | varchar(100) | |
+| departamento | char(2) | Nullable: nulo = feriado nacional |
+
+### `cit_bloqueos` 🔄 — Etapa 2
+Ausencias de un profesional (vacaciones, capacitación, licencia).
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| personal_id | uuid | FK → personal |
+| desde, hasta | datetime | |
+| motivo | varchar(150) | |
+
+### `cit_citas` 🔄 — Etapa 3
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK (va en el QR) |
+| cupo_id | uuid | FK → cit_cupos, único |
+| paciente_id | uuid | FK → pacientes |
+| centro_id | uuid | FK → centros |
+| canal_origen | varchar(12) | `web`, `whatsapp`, `sms`, `telefono`, `promotor`, `ventanilla` |
+| estado | varchar(12) | `reservada`, `confirmada`, `presente`, `atendida`, `ausente`, `cancelada` |
+| prioridad | varchar(20) | Nullable: `embarazada`, `adulto_mayor`, `discapacidad`, `emergencia` |
+| codigo_corto | varchar(9) | Código de respaldo `XXXX-XXXX` (Etapa 4) |
+| creada_por | bigint | FK → users, nullable (nula si la reservó el paciente) |
+| cancelada_en | timestamp | Nullable |
+
+### `cit_turnos` 🔄 — Etapa 3
+El número en la cola del día.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| cita_id | uuid | FK → cit_citas, único |
+| centro_id, servicio_id, consultorio_id | uuid | |
+| fecha | date | |
+| prefijo | char(2) | Del servicio: `A` |
+| secuencia | smallint | `15` |
+| numero | varchar(8) | `A-015` (para mostrar) |
+| es_prioritario | boolean | Pasa adelante en la cola |
+| estado | varchar(12) | `en_espera`, `llamado`, `en_atencion`, `atendido`, `ausente` |
+| veces_llamado | tinyint | |
+| llamado_en, atendido_en | timestamp | Nullable. Sirven para medir tiempos de espera |
+
+Índice único: (centro_id, fecha, prefijo, secuencia).
+
+### `cit_qr_usados` — Etapa 4
+Impide que un QR se use dos veces. Es solo local: no se sincroniza como tabla, porque el estado de la cita ya viaja en `cit_citas`.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| cita_id | uuid | PK |
+| centro_id | uuid | |
+| validado_por | bigint | FK → users |
+| metodo | varchar(10) | `qr`, `codigo` (código corto escrito a mano) |
+| ci_escrito | boolean | `true` si la cita no estaba sincronizada y se usó el CI del carnet |
+| usado_en | timestamp | |
+
+---
+
+## Módulos futuros (esbozo, sin fecha)
+
+Se documentan ahora para que el núcleo ya los contemple. El detalle se define cuando se planifique cada módulo.
+
+### Historia Clínica (`hcl_`)
+
+| Tabla | Contenido |
+|---|---|
+| `hcl_consultas` 🔄🔒 | `cita_id` (nullable), `paciente_id`, `personal_id`, motivo, anamnesis, examen físico, plan |
+| `hcl_signos_vitales` 🔄 | presión arterial, frecuencia cardiaca, temperatura, peso, talla, saturación |
+| `hcl_diagnosticos` 🔄 | `consulta_id`, código CIE-10, tipo (presuntivo/definitivo) |
+| `hcl_recetas` 🔄 | `consulta_id`, fecha, estado |
+| `hcl_receta_items` 🔄 | medicamento (código LINAME), dosis, frecuencia, duración, cantidad |
+
+### Farmacia (`far_`)
+
+| Tabla | Contenido |
+|---|---|
+| `far_medicamentos` | Catálogo LINAME: código, nombre genérico, forma farmacéutica, concentración |
+| `far_lotes` 🔄 | `centro_id`, medicamento, número de lote, vencimiento, cantidad |
+| `far_movimientos` 🔄 | ingresos (p. ej. desde la CEASS), salidas, ajustes, bajas por vencimiento |
+| `far_dispensaciones` 🔄 | `receta_id`, lote, cantidad entregada, quién entregó |

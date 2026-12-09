@@ -1,0 +1,178 @@
+# CLAUDE.md — Salud View
+
+Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Módulos futuros: **Historia Clínica** y **Farmacia**.
+
+- Plan por etapas y estado actual: [docs/ETAPAS.md](docs/ETAPAS.md). Antes de empezar una tarea, revisa en qué etapa estamos y no adelantes trabajo de etapas futuras sin pedirlo.
+- Mapa de la base de datos: [docs/MODELO_DATOS.md](docs/MODELO_DATOS.md) (se crea en la Etapa 0). Mantenlo al día cuando cambie una migración.
+
+## Principios no negociables
+
+1. **El centro de salud nunca depende de internet para atender.** Admisión, cola, pantalla de turnos, tickets y validación de QR funcionan solo con la red local. Internet solo agrega canales (reserva en línea, SMS, sincronización).
+2. **Software libre (AGPL-3.0).** Todo el código lleva esta licencia. Solo se usan dependencias con licencia compatible (MIT, BSD, Apache-2.0, LGPL, GPL/AGPL). No se usan servicios cerrados obligatorios. El negocio está en la implementación, el soporte y el hosting de cada módulo, no en licencias.
+3. **Sin recursos externos en tiempo de ejecución.** Nada de CDN, Google Fonts ni scripts remotos: todo se compila y se sirve localmente (Vite). Node.js solo se usa en desarrollo para compilar.
+4. **Hardware modesto.** Tiene que correr en una PC o mini-PC básica con XAMPP o similar. Evita dependencias pesadas (Redis, Node en producción, Docker obligatorio).
+5. **Privacidad desde el diseño.** Los datos de salud son sensibles: cifrado de campos sensibles, control de acceso por rol, bitácora de auditoría y ningún dato personal en logs, URLs ni códigos QR.
+
+## Stack
+
+- **Backend:** Laravel 13 sobre PHP 8.3+ (en desarrollo: PHP 8.5 de XAMPP).
+- **Base de datos:** MariaDB 10.11 (XAMPP), con el driver `mariadb` de Laravel. Escribe SQL portable; no uses funciones exclusivas de MariaDB sin justificarlo.
+- **Servidor web:** Apache de XAMPP, con un VirtualHost que apunta a `public/`, o `php artisan serve` en desarrollo.
+- **Frontend:** Blade + Alpine.js + Tailwind CSS, compilados con Vite. Las pantallas de cola se actualizan por *polling* (cada 2–3 s), sin WebSockets.
+- **Colas de trabajos:** driver `database` (no Redis).
+- **API de sincronización:** REST JSON, autenticación con Laravel Sanctum (un token por centro).
+- **QR:** generado con `chillerlan/php-qrcode` (MIT) en formato SVG (no requiere GD) y leído con un lector USB (que funciona como teclado) o con `html5-qrcode` (Apache-2.0) servido localmente.
+- **Pruebas:** PHPUnit, contra la base `salud_view_test` en MariaDB (no SQLite), para probar el mismo motor que en producción. `Tests\TestCase::conEntorno([...])` reinicia la aplicación con otras variables (p. ej. `SALUD_MODO=central`).
+
+## Arquitectura modular
+
+```
+Salud_View/
+├── app/                    ← NÚCLEO compartido: pacientes, centros, personal,
+│                              usuarios, roles, sincronización, auditoría
+├── modulos/
+│   ├── Citas/              ← primer módulo (etapas 1–7)
+│   ├── HistoriaClinica/    ← futuro
+│   └── Farmacia/           ← futuro
+└── docs/
+```
+
+- **El núcleo** (`app/`) contiene lo que comparten todos los módulos. Un paciente se registra **una sola vez**.
+- **Cada módulo** vive en `modulos/<Nombre>/` con espacio de nombres `Modulos\<Nombre>\` (PSR-4 en `composer.json`) y su propio `ServiceProvider`, que registra migraciones, rutas, vistas, permisos y jobs.
+
+```
+modulos/Citas/
+├── CitasServiceProvider.php
+├── Http/Controllers/   Http/Requests/
+├── Models/   Services/   Policies/   Jobs/   Console/
+├── database/migrations/   database/seeders/
+├── resources/views/       (vistas con el prefijo citas::)
+├── routes/web.php   routes/api.php
+└── Tests/Feature/   Tests/Unit/   (con mayúscula, por PSR-4: Modulos\Citas\Tests)
+```
+
+- **Activación por centro** en `.env`: `SALUD_MODULOS=citas,farmacia`. `App\Providers\ModulosServiceProvider` registra solo los ServiceProviders de los módulos activos, según el catálogo de `config/salud.php` (para agregar un módulo, regístralo ahí). Un nombre desconocido detiene el arranque con un mensaje claro.
+- **Menú:** cada módulo agrega su entrada desde su ServiceProvider con `App\Support\MenuModulos::registrar()`. El núcleo nunca nombra módulos en sus vistas.
+- **Lectura de la configuración:** siempre a través de `App\Support\Salud` (`modo()`, `esCentral()`, `esLocal()`, `centro()`, `modulos()`), que valida los valores.
+- **Reglas de dependencia:** un módulo puede usar el núcleo, pero el núcleo no conoce los módulos. Entre módulos se comunican por **eventos** (p. ej. `Citas` emite `CitaAtendida` y `HistoriaClinica` lo escucha), sin llamadas directas, para que cada módulo funcione aunque los otros estén desactivados.
+- Las tablas de cada módulo llevan un prefijo: `cit_`, `hcl_`, `far_`. Las del núcleo no llevan prefijo.
+
+```
+Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► Farmacia
+                        (consulta, CIE-10)                 (dispensación,
+                                                            descuenta stock)
+```
+
+## Un solo código, dos modos
+
+```
+                ┌───────────────────────────┐
+  Paciente ───► │   SERVIDOR CENTRAL (nube) │ ◄── Web / WhatsApp / SMS
+  (celular)     │   SALUD_MODO=central      │
+                └─────────────┬─────────────┘
+                              │ sincroniza cuando hay internet
+                              ▼
+                ┌───────────────────────────┐
+                │ SERVIDOR LOCAL del centro │  PC con XAMPP en la red interna
+                │ SALUD_MODO=local          │  funciona SIEMPRE, sin internet
+                └──┬──────────┬──────────┬──┘
+                   ▼          ▼          ▼
+              Ventanilla   Consultorio  Pantalla de turnos
+              (admisión)   (médico)     + ticket impreso
+```
+
+```
+SALUD_MODO=central   # servidor en la nube: reservas en línea, consolidación, administración
+SALUD_MODO=local     # servidor en el centro de salud: ventanilla, cola, pantalla, validación de QR
+SALUD_CENTRO=CS-045  # solo en modo local: código del centro
+```
+
+- Rutas: `routes/web.php` (comunes), `routes/local.php` y `routes/central.php` (se carga solo la del modo activo, desde `bootstrap/app.php`). Los menús y jobs que dependen del modo usan `Salud::esCentral()` / `Salud::esLocal()`. No dupliques código entre modos.
+
+### Cupos repartidos por canal (evita la doble reserva)
+
+| Médico X, lunes | Cupos | Quién los controla |
+|---|---|---|
+| En línea (web/WhatsApp) | 8 | Servidor central |
+| Presencial (ventanilla) | 10 | Servidor local |
+| Emergencias / prioridad | 2 | Servidor local |
+
+- El central solo asigna cupos `online`; el local solo `presencial` y `prioridad`. Así no puede haber doble reserva aunque no haya conexión.
+- **Liberación:** a la hora de corte configurada, los cupos `online` no confirmados pasan a `presencial`.
+
+### Sincronización
+
+- Todas las tablas que se sincronizan usan **UUID v7** como clave primaria (`HasUuids`) y tienen `origen`, `actualizado_en` y `sincronizado_en`.
+- Cada cambio local se registra en `sync_outbox`; un job lo envía cuando hay internet y reintenta si falla.
+- El modo local descarga las citas futuras de su centro periódicamente y la noche anterior.
+- En los conflictos gana el dueño del registro (el que controla ese canal de cupo).
+
+## QR firmado (validación sin internet)
+
+```
+SERVIDOR CENTRAL                              CENTRO DE SALUD (sin internet)
+┌─────────────────────┐                       ┌─────────────────────────────┐
+│ Crea la cita        │                       │ Escanea el QR               │
+│ Datos + CI + CLAVE  │   QR al paciente      │ Recalcula la firma con la   │
+│ = firma             │ ────────────────────► │ MISMA CLAVE (ya guardada)   │
+│ Genera el QR        │  (WhatsApp, impreso)  │ ¿Coinciden? → cita válida   │
+└─────────────────────┘                       └─────────────────────────────┘
+```
+
+**El QR no contiene datos personales.** El CI entra en el cálculo de la firma, pero no viaja en el QR:
+
+```
+QR:     SV1|cita_id|centro|fecha|hora|firma
+firma = HMAC-SHA256("SV1|cita_id|centro|fecha|hora|CI", clave_del_centro)
+        → truncada a 12 bytes, codificada en base64url
+```
+
+Flujo de validación en ventanilla:
+
+1. **Formato** y versión (`SV1`).
+2. **Centro** y **fecha** (debe ser este centro y hoy).
+3. **Obtener el CI:**
+   - *Caso normal:* la cita ya está sincronizada en la base local; se toma el CI de ahí y se muestran nombre y CI para compararlos con el carnet físico.
+   - *Caso excepcional (cita no sincronizada):* el personal **escribe el CI del carnet físico**.
+4. **Firma:** se recalcula con ese CI y se compara con `hash_equals`. Si coincide, la cita es auténtica **y** pertenece a esa persona.
+5. **Uso único:** se registra en `cit_qr_usados`; si ya estaba, se rechaza.
+6. El QR válido se convierte en un **turno** de la cola.
+
+Reglas:
+
+- **Una clave por centro.** En el central se guarda cifrada en la tabla `centros`; en el local va en `.env` (`SALUD_QR_KEY`). Nunca se escribe en el código ni se sube a Git. Se rota periódicamente.
+- Junto al QR se muestra un **código corto de respaldo** (`XXXX-XXXX`) para escribirlo a mano.
+- La lógica vive en un único servicio (`modulos/Citas/Services/Qr/`) y tiene pruebas para: firma válida, campo alterado, CI equivocado, otro centro, otra fecha, QR ya usado y clave equivocada.
+
+## Convenciones
+
+- **Idioma:** los nombres del dominio, la interfaz, los comentarios y los mensajes de commit van en español (`Cita`, `Cupo`, `Turno`, `Paciente`, `Centro`). Lo propio de Laravel (`create`, `store`, `HasUuids`) se mantiene en inglés.
+- **Glosario:** *centro* = establecimiento de salud; *servicio* = especialidad o consultorio; *cupo* = espacio de atención en una agenda; *cita* = cupo asignado a un paciente; *turno* = número en la cola del día (p. ej. `A-015`); *ficha* = término popular para cita o turno (úsalo en la interfaz para el paciente).
+- **Estructura:** lógica de negocio en `Services/` y controladores delgados. Validación con Form Requests. Autorización con Policies.
+- **Roles:** `admin_central`, `admin_centro`, `admision` (ventanilla), `medico`, `pantalla` (solo lectura de cola). Cada módulo puede agregar permisos propios.
+- **Fechas y hora:** zona `America/La_Paz`. El carnet de identidad (CI) se guarda como texto, con complemento opcional (p. ej. `7845123-1B`) y expedición (`LP`, `CB`, `SC`…).
+- **Interoperabilidad:** datos clínicos con CIE-10 y nombres alineados con HL7 FHIR. Medicamentos según la LINAME.
+
+## Comandos
+
+```bash
+composer install && npm install
+php artisan migrate --seed       # base de datos con datos de prueba
+composer run dev                 # servidor + vite + cola
+php artisan test                 # pruebas
+php artisan salud:sync           # (etapa 5) sincronizar manualmente con el central
+```
+
+La base de datos de desarrollo es `salud_view` y la de pruebas `salud_view_test`, ambas en el MariaDB de XAMPP (usuario `root`, sin contraseña, solo en local). MySQL tiene que estar iniciado en el panel de XAMPP.
+
+**Seguridad en XAMPP:** el proyecto está dentro de `htdocs`, así que Apache lo sirve en `http://localhost/Salud_View/`. El `.htaccess` de la raíz bloquea los archivos ocultos y redirige todo a `public/`. No lo borres: sin él, Apache sirve `.env` con la clave de la aplicación.
+
+**Lentitud de Composer en esta PC:** `composer dump-autoload` / `install` pueden tardar varios minutos (Windows Defender revisa cada archivo de `vendor/`). Ejecútalos en segundo plano con `COMPOSER_DISABLE_NETWORK=1` cuando no necesiten descargar nada.
+
+## Al trabajar en este repositorio
+
+- Toda funcionalidad nueva de cola o validación debe probarse con la red **desconectada**: comprueba que no haga llamadas externas.
+- Cambios en el formato del QR o en el protocolo de sincronización: sube la versión (`SV2`, `/api/v2`) y mantén la anterior funcionando mientras haya centros que la usen.
+- Antes de agregar una dependencia, comprueba su licencia y su peso.
+- No importes clases de un módulo desde el núcleo ni desde otro módulo: usa eventos o interfaces del núcleo.
+- Al terminar una etapa o un entregable, actualiza su estado en `docs/ETAPAS.md`.
