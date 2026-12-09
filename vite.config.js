@@ -7,7 +7,12 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.js',
+                // Lector de QR con cámara: se carga solo cuando se usa.
+                'modulos/Citas/resources/js/lector-qr.js',
+            ],
             refresh: true,
         }),
         tailwindcss(),

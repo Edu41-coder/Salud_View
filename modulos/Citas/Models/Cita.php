@@ -26,7 +26,7 @@ class Cita extends Model
 
     protected $fillable = [
         'cupo_id', 'paciente_id', 'centro_id', 'canal_origen', 'estado',
-        'prioridad', 'creada_por', 'cancelada_en',
+        'prioridad', 'codigo_corto', 'creada_por', 'cancelada_en',
     ];
 
     protected function casts(): array

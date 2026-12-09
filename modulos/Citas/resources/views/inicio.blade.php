@@ -1,4 +1,5 @@
 @use('Modulos\Citas\Models\Bloqueo')
+@use('Modulos\Citas\Models\Cita')
 @use('Modulos\Citas\Models\Cupo')
 @use('Modulos\Citas\Models\Feriado')
 @use('Modulos\Citas\Models\Horario')
@@ -6,6 +7,8 @@
 @php
     $tarjetas = [
         ['ventanilla', Turno::class, 'citas.ventanilla.index', 'Ventanilla', 'Buscar al paciente y darle su ficha con número de turno.'],
+        ['validarQr', Cita::class, 'citas.qr.index', 'Validar cita con QR', 'Lector USB, cámara o código corto. Funciona sin internet.'],
+        ['viewAny', Cita::class, 'citas.reservas.index', 'Citas reservadas', 'Reservas para otro día con comprobante y QR.'],
         ['consultorio', Turno::class, 'citas.consultorio.index', 'Consultorio', 'Llamar, atender y cerrar los turnos de la cola.'],
         ['pantalla', Turno::class, 'citas.pantalla.index', 'Pantalla de turnos', 'Para la TV del pasillo: números y consultorios, sin nombres.'],
         ['viewAny', Cupo::class, 'citas.agenda.index', 'Agenda del día', 'Cupos de cada profesional por canal y estado.'],

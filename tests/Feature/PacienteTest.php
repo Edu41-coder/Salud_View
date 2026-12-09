@@ -96,7 +96,7 @@ class PacienteTest extends TestCase
 
         $this->actingAs($this->ventanilla);
 
-        $this->get(route('pacientes.index', ['q' => '5551234']))->assertSee('Wara')->assertDontSee('Pedro');
+        $this->get(route('pacientes.index', ['q' => '5551234']))->assertSee('Wara')->assertDontSee('Vaca');
         $this->get(route('pacientes.index', ['q' => 'wara condori']))->assertSee('5551234')->assertDontSee('9998887');
     }
 

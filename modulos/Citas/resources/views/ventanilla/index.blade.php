@@ -2,6 +2,8 @@
 @use('Modulos\Citas\Enums\EstadoTurno')
 <x-layouts.app titulo="Ventanilla">
     <x-encabezado titulo="Ventanilla" :subtitulo="'Fichas de hoy, '.now()->locale('es')->isoFormat('dddd D [de] MMMM')">
+        <x-boton :href="route('citas.qr.index')">Validar cita con QR</x-boton>
+        <x-boton :href="route('citas.reservas.index')" variante="secundario">Citas reservadas</x-boton>
         <x-boton :href="route('citas.pantalla.index')" variante="secundario" target="_blank">Abrir pantalla de turnos</x-boton>
     </x-encabezado>
 

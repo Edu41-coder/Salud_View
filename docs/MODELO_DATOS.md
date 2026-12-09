@@ -30,6 +30,7 @@ erDiagram
     pacientes ||--o{ cit_citas : reserva
     cit_citas ||--o| cit_turnos : "se convierte en"
     cit_citas ||--o| cit_qr_usados : "se valida con"
+    centros ||--o| cit_claves_qr : "firma con (central)"
 
     cit_citas ||--o| hcl_consultas : "CitaAtendida (futuro)"
     pacientes ||--o{ hcl_consultas : tiene
@@ -55,8 +56,6 @@ Establecimientos de salud. Se crean en el central y se descargan a cada centro.
 | municipio | varchar(80) | |
 | direccion, telefono | varchar | Nullable |
 | latitud, longitud | decimal(10,7) | Nullable |
-| qr_clave 🔒 | text | Clave HMAC del centro (Etapa 4). Solo en el central |
-| qr_clave_version | smallint | Para rotar la clave |
 | activo | boolean | |
 
 ### `servicios` 🔄 — Etapa 1
@@ -244,7 +243,7 @@ Ausencias de un profesional (vacaciones, capacitación, licencia). Soft deletes.
 | canal_origen | varchar(12) | `web`, `whatsapp`, `sms`, `telefono`, `promotor`, `ventanilla` |
 | estado | varchar(12) | `reservada`, `confirmada`, `presente`, `atendida`, `ausente`, `cancelada` |
 | prioridad | varchar(20) | Nullable: `embarazada`, `adulto_mayor`, `discapacidad`, `emergencia` |
-| codigo_corto | varchar(9) | Código de respaldo `XXXX-XXXX` (Etapa 4) |
+| codigo_corto | varchar(9) | Código de respaldo `XXXX-XXXX` (alfabeto de Crockford), derivado de la firma. Único |
 | creada_por | bigint | FK → users, nullable (nula si la reservó el paciente) |
 | cancelada_en | timestamp | Nullable |
 
@@ -269,17 +268,30 @@ El número en la cola del día.
 
 Índice único: (centro_id, fecha, prefijo, secuencia).
 
-### `cit_qr_usados` — Etapa 4
+### `cit_qr_usados` — Etapa 4 ✅
 Impide que un QR se use dos veces. Es solo local: no se sincroniza como tabla, porque el estado de la cita ya viaja en `cit_citas`.
 
 | Columna | Tipo | Notas |
 |---|---|---|
 | cita_id | uuid | PK |
 | centro_id | uuid | |
-| validado_por | bigint | FK → users |
+| validado_por | bigint | FK → users, nullable |
 | metodo | varchar(10) | `qr`, `codigo` (código corto escrito a mano) |
 | ci_escrito | boolean | `true` si la cita no estaba sincronizada y se usó el CI del carnet |
 | usado_en | timestamp | |
+
+---
+
+### `cit_claves_qr` — Etapa 4 ✅
+Clave HMAC de cada centro, **solo en el servidor central** (el local tiene la suya en `.env`: `SALUD_QR_KEY`). No se sincroniza.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros, único |
+| clave 🔒 | text | Cifrada con `APP_KEY` (`base64:` + 32 bytes) |
+| clave_anterior 🔒 | text | Nullable. Sigue validando los QR entregados durante una rotación |
+| rotada_en | timestamp | Nullable |
 
 ---
 

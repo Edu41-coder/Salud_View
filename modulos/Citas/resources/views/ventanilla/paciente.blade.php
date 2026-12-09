@@ -12,6 +12,9 @@
             <p class="text-sm text-slate-600">{{ $paciente->documento }}</p>
             <p class="text-sm text-slate-600">{{ $paciente->edad }} años · {{ $paciente->sexo?->etiqueta() }}</p>
             <p class="mt-3 text-xs text-slate-500">Compara el nombre y el número con el carnet físico.</p>
+            <div class="mt-4 border-t border-slate-100 pt-4">
+                <x-boton :href="route('citas.reservas.create', $paciente)" variante="secundario">Reservar para otro día</x-boton>
+            </div>
         </section>
 
         <form method="POST" action="{{ route('citas.ventanilla.emitir', $paciente) }}" class="space-y-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">

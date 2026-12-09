@@ -16,4 +16,15 @@ return [
     */
     'hora_corte' => env('SALUD_CITAS_HORA_CORTE', '07:00'),
 
+    /*
+    | Clave HMAC con la que este centro firma y valida los QR de las citas (solo modo
+    | local; en el central, las claves de cada centro se guardan cifradas en cit_claves_qr).
+    | Se genera con "php artisan salud:qr-clave". Nunca se escribe en el código ni se sube a Git.
+    | La anterior sigue validando los QR ya entregados mientras dura una rotación.
+    */
+    'qr' => [
+        'clave' => env('SALUD_QR_KEY'),
+        'clave_anterior' => env('SALUD_QR_KEY_ANTERIOR'),
+    ],
+
 ];

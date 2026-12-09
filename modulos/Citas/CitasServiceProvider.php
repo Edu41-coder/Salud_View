@@ -7,16 +7,20 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Modulos\Citas\Console\ClaveQr;
 use Modulos\Citas\Console\GenerarCupos;
 use Modulos\Citas\Console\LiberarCupos;
+use Modulos\Citas\database\seeders\CitasDemoSeeder;
 use Modulos\Citas\database\seeders\FeriadosSeeder;
 use Modulos\Citas\database\seeders\HorariosDemoSeeder;
 use Modulos\Citas\Models\Bloqueo;
+use Modulos\Citas\Models\Cita;
 use Modulos\Citas\Models\Cupo;
 use Modulos\Citas\Models\Feriado;
 use Modulos\Citas\Models\Horario;
 use Modulos\Citas\Models\Turno;
 use Modulos\Citas\Policies\BloqueoPolicy;
+use Modulos\Citas\Policies\CitaPolicy;
 use Modulos\Citas\Policies\CupoPolicy;
 use Modulos\Citas\Policies\FeriadoPolicy;
 use Modulos\Citas\Policies\HorarioPolicy;
@@ -34,7 +38,7 @@ class CitasServiceProvider extends ServiceProvider
 
         // Datos base (también en producción) y de demostración del módulo.
         $this->app->tag([FeriadosSeeder::class], 'salud.seeders-base');
-        $this->app->tag([HorariosDemoSeeder::class], 'salud.seeders-demo');
+        $this->app->tag([HorariosDemoSeeder::class, CitasDemoSeeder::class], 'salud.seeders-demo');
     }
 
     public function boot(MenuModulos $menu): void
@@ -47,6 +51,7 @@ class CitasServiceProvider extends ServiceProvider
         Gate::policy(Bloqueo::class, BloqueoPolicy::class);
         Gate::policy(Feriado::class, FeriadoPolicy::class);
         Gate::policy(Turno::class, TurnoPolicy::class);
+        Gate::policy(Cita::class, CitaPolicy::class);
 
         Route::middleware(['web', 'auth'])
             ->prefix('citas')
@@ -54,7 +59,7 @@ class CitasServiceProvider extends ServiceProvider
             ->group(__DIR__.'/routes/web.php');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([GenerarCupos::class, LiberarCupos::class]);
+            $this->commands([GenerarCupos::class, LiberarCupos::class, ClaveQr::class]);
         }
 
         // Tareas programadas (requieren "php artisan schedule:work" o el Programador de tareas de Windows).
@@ -63,6 +68,6 @@ class CitasServiceProvider extends ServiceProvider
             $schedule->command('salud:liberar-cupos')->everyFiveMinutes()->withoutOverlapping();
         });
 
-        $menu->registrar('citas', 'Citas', 'Ventanilla, consultorio, pantalla de turnos, agenda y horarios.', 'citas.inicio');
+        $menu->registrar('citas', 'Citas', 'Ventanilla, citas con QR, consultorio, pantalla de turnos y agenda.', 'citas.inicio');
     }
 }

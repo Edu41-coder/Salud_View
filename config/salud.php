@@ -28,9 +28,6 @@ return [
         explode(',', (string) env('SALUD_MODULOS', 'citas')),
     ))),
 
-    // Clave HMAC del centro para firmar y validar QR (Etapa 4).
-    'qr_clave' => env('SALUD_QR_KEY'),
-
     /*
     | Catálogo de módulos disponibles: nombre => ServiceProvider.
     | Para agregar un módulo nuevo, regístralo aquí.

@@ -39,5 +39,8 @@
         <env name="SALUD_MODO" value="local"/>
         <env name="SALUD_CENTRO" value="CS-TEST"/>
         <env name="SALUD_MODULOS" value="citas"/>
+        <!-- Clave solo para pruebas (no se usa en ningún centro). -->
+        <env name="SALUD_QR_KEY" value="base64:ayJSlXmWlTpHiZpHcW1ZrFDSd6Xe9r6TNczxCkj/r+I="/>
+        <env name="SALUD_QR_KEY_ANTERIOR" value=""/>
     </php>
 </phpunit>

@@ -29,7 +29,39 @@ class EmisorTurnos
 
     public function emitir(Paciente $paciente, Centro $centro, string $servicioId, ?Prioridad $prioridad, User $usuario): Turno
     {
-        $prefijo = CentroServicio::where('centro_id', $centro->id)
+        $prefijo = $this->prefijo($centro->id, $servicioId);
+
+        return $this->conReintentos(fn () => DB::transaction(function () use ($paciente, $centro, $servicioId, $prefijo, $prioridad, $usuario) {
+            $this->exigirSinTurnoActivo($paciente->id, $centro->id, $servicioId);
+
+            $cupo = $this->cupoDisponible($centro->id, $servicioId, $prioridad)->lockForUpdate()->first();
+
+            if (! $cupo) {
+                throw new OperacionNoPermitida('No quedan fichas presenciales para este servicio hoy.');
+            }
+
+            $cita = Cita::create([
+                'cupo_id' => $cupo->id,
+                'paciente_id' => $paciente->id,
+                'centro_id' => $centro->id,
+                'canal_origen' => CanalOrigen::Ventanilla,
+                'estado' => EstadoCita::Presente,
+                'prioridad' => $prioridad,
+                'creada_por' => $usuario->id,
+            ]);
+
+            $cupo->update(['estado' => EstadoCupo::Reservado]);
+
+            return $this->crearTurno($cita, $cupo, $prefijo);
+        }));
+    }
+
+    /**
+     * Prefijo de turno del servicio en el centro (A, B...), o error si no está habilitado.
+     */
+    public function prefijo(string $centroId, string $servicioId): string
+    {
+        $prefijo = CentroServicio::where('centro_id', $centroId)
             ->where('servicio_id', $servicioId)
             ->where('activo', true)
             ->value('prefijo_turno');
@@ -38,10 +70,22 @@ class EmisorTurnos
             throw new OperacionNoPermitida('Ese servicio no está habilitado en el centro.');
         }
 
-        // Si dos ventanillas emiten a la vez el mismo número, se reintenta.
+        return $prefijo;
+    }
+
+    /**
+     * Si dos ventanillas emiten a la vez el mismo número, el índice único lo impide y se reintenta.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $operacion
+     * @return T
+     */
+    public function conReintentos(callable $operacion): mixed
+    {
         for ($intento = 1; ; $intento++) {
             try {
-                return DB::transaction(fn () => $this->emitirEnTransaccion($paciente, $centro, $servicioId, $prefijo, $prioridad, $usuario));
+                return $operacion();
             } catch (UniqueConstraintViolationException $e) {
                 if ($intento >= self::INTENTOS) {
                     throw $e;
@@ -50,37 +94,26 @@ class EmisorTurnos
         }
     }
 
-    private function emitirEnTransaccion(Paciente $paciente, Centro $centro, string $servicioId, string $prefijo, ?Prioridad $prioridad, User $usuario): Turno
+    public function exigirSinTurnoActivo(string $pacienteId, string $centroId, string $servicioId): void
     {
-        $yaTiene = Turno::delDia($centro->id)
+        $yaTiene = Turno::delDia($centroId)
             ->where('servicio_id', $servicioId)
             ->whereIn('estado', EstadoTurno::activos())
-            ->whereHas('cita', fn (Builder $q) => $q->where('paciente_id', $paciente->id))
+            ->whereHas('cita', fn (Builder $q) => $q->where('paciente_id', $pacienteId))
             ->value('numero');
 
         if ($yaTiene) {
             throw new OperacionNoPermitida("El paciente ya tiene el turno {$yaTiene} para este servicio hoy.");
         }
+    }
 
-        $cupo = $this->cupoDisponible($centro->id, $servicioId, $prioridad)->lockForUpdate()->first();
-
-        if (! $cupo) {
-            throw new OperacionNoPermitida('No quedan fichas presenciales para este servicio hoy.');
-        }
-
-        $cita = Cita::create([
-            'cupo_id' => $cupo->id,
-            'paciente_id' => $paciente->id,
-            'centro_id' => $centro->id,
-            'canal_origen' => CanalOrigen::Ventanilla,
-            'estado' => EstadoCita::Presente,
-            'prioridad' => $prioridad,
-            'creada_por' => $usuario->id,
-        ]);
-
-        $cupo->update(['estado' => EstadoCupo::Reservado]);
-
-        $secuencia = (int) Turno::where('centro_id', $centro->id)
+    /**
+     * Pone en la cola de hoy una cita cuyo paciente ya está en el centro. Llamar dentro
+     * de una transacción (y de conReintentos).
+     */
+    public function crearTurno(Cita $cita, Cupo $cupo, string $prefijo): Turno
+    {
+        $secuencia = (int) Turno::where('centro_id', $cita->centro_id)
             ->whereDate('fecha', today())
             ->where('prefijo', $prefijo)
             ->lockForUpdate()
@@ -88,15 +121,15 @@ class EmisorTurnos
 
         return Turno::create([
             'cita_id' => $cita->id,
-            'centro_id' => $centro->id,
-            'servicio_id' => $servicioId,
+            'centro_id' => $cita->centro_id,
+            'servicio_id' => $cupo->servicio_id,
             'consultorio_id' => $cupo->consultorio_id,
             'personal_id' => $cupo->personal_id,
             'fecha' => today(),
             'prefijo' => $prefijo,
             'secuencia' => $secuencia,
             'numero' => Turno::formatearNumero($prefijo, $secuencia),
-            'nivel_prioridad' => $prioridad?->nivel() ?? 0,
+            'nivel_prioridad' => $cita->prioridad?->nivel() ?? 0,
             'estado' => EstadoTurno::EnEspera,
         ]);
     }

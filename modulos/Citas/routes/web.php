@@ -7,6 +7,8 @@ use Modulos\Citas\Http\Controllers\ConsultorioController;
 use Modulos\Citas\Http\Controllers\FeriadoController;
 use Modulos\Citas\Http\Controllers\HorarioController;
 use Modulos\Citas\Http\Controllers\PantallaController;
+use Modulos\Citas\Http\Controllers\QrController;
+use Modulos\Citas\Http\Controllers\ReservaController;
 use Modulos\Citas\Http\Controllers\VentanillaController;
 
 /*
@@ -41,3 +43,14 @@ Route::post('consultorio/turnos/{turno}/{accion}', [ConsultorioController::class
 // Pantalla de turnos del pasillo (se actualiza sola, sin internet).
 Route::get('pantalla', [PantallaController::class, 'index'])->name('pantalla.index');
 Route::get('pantalla/estado', [PantallaController::class, 'estado'])->name('pantalla.estado');
+
+// Citas con QR: validación en ventanilla (sin internet) y reservas para otro día.
+Route::get('ventanilla/qr', [QrController::class, 'index'])->name('qr.index');
+Route::post('ventanilla/qr', [QrController::class, 'validar'])->name('qr.validar');
+Route::post('ventanilla/qr/canjear', [QrController::class, 'canjear'])->name('qr.canjear');
+
+Route::get('reservas', [ReservaController::class, 'index'])->name('reservas.index');
+Route::get('reservas/nueva/{paciente}', [ReservaController::class, 'create'])->name('reservas.create');
+Route::post('reservas/nueva/{paciente}', [ReservaController::class, 'store'])->name('reservas.store');
+Route::get('reservas/{cita}/comprobante', [ReservaController::class, 'comprobante'])->name('reservas.comprobante');
+Route::post('reservas/{cita}/cancelar', [ReservaController::class, 'cancelar'])->name('reservas.cancelar');

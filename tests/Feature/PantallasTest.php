@@ -13,6 +13,7 @@ use Database\Seeders\DemoSeeder;
 use Database\Seeders\RolesSeeder;
 use Database\Seeders\ServiciosSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modulos\Citas\Models\Cita;
 use Modulos\Citas\Models\Horario;
 use Tests\TestCase;
 
@@ -26,6 +27,8 @@ class PantallasTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // El centro de demostración es CS-001: así se crean también sus citas con QR.
+        config(['salud.centro' => 'CS-001']);
         $this->seed([RolesSeeder::class, ServiciosSeeder::class, DemoSeeder::class]);
     }
 
@@ -51,6 +54,9 @@ class PantallasTest extends TestCase
             route('citas.ventanilla.paciente', Paciente::first()),
             route('citas.consultorio.index'), route('citas.consultorio.index', ['personal_id' => Personal::first()->id]),
             route('citas.pantalla.index'), route('citas.pantalla.estado'),
+            route('citas.qr.index'), route('citas.reservas.index'),
+            route('citas.reservas.comprobante', Cita::firstOrFail()),
+            route('citas.reservas.create', [Paciente::first(), 'servicio_id' => Servicio::where('codigo', 'MGEN')->value('id')]),
         ];
 
         foreach ($urls as $url) {

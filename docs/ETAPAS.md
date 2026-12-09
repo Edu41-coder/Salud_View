@@ -11,7 +11,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 1 | Núcleo y catálogos | Centros, servicios, personal, horarios, pacientes y usuarios con roles | ✅ |
 | 2 | Agenda y cupos | Cupos generados desde los horarios y repartidos por canal | ✅ |
 | 3 | Ventanilla y cola local | **Centro atendiendo sin internet:** ticket, pantalla, llamado | ✅ |
-| 4 | QR firmado | Cita con QR validada en ventanilla sin internet | ⬜ |
+| 4 | QR firmado | Cita con QR validada en ventanilla sin internet | ✅ |
 | 5 | Servidor central y sincronización | Local ↔ central con cortes de conexión simulados | ⬜ |
 | 6 | Reserva en línea | Paciente reserva por web y recibe su QR | ⬜ |
 | 7 | Piloto municipal | Instalado en un centro real con métricas | ⬜ |
@@ -25,7 +25,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 1 | Citas | `cit_horarios` |
 | 2 | Citas | `cit_cupos`, `cit_feriados`, `cit_bloqueos` |
 | 3 | Citas | `cit_citas`, `cit_turnos` |
-| 4 | Citas | `cit_qr_usados` (+ clave QR en `centros`) |
+| 4 | Citas | `cit_qr_usados`, `cit_claves_qr` (solo en el central) |
 | 5 | Núcleo | `sync_outbox`, `sync_log`, `sync_conflictos` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
@@ -139,7 +139,7 @@ Flujo del día, 100 % en la red local:
 - «Registrar paciente» acepta un parámetro `volver` (solo rutas internas) para regresar a la ventanilla con el paciente nuevo, sin que el núcleo conozca el módulo.
 - Pendiente para la Etapa 7: probar con una impresora térmica y una TV reales, y configurar el navegador de la TV en modo quiosco.
 
-## Etapa 4 — QR firmado
+## Etapa 4 — QR firmado ✅
 
 **Objetivo:** validar citas sin conexión, sin posibilidad de falsificarlas y **sin exponer datos personales**.
 
@@ -167,6 +167,19 @@ Flujo del día, 100 % en la red local:
 | QR más pequeño y fácil de leer | — | ✅ |
 
 **Terminado cuando:** un QR generado se valida sin internet (con la cita sincronizada y sin sincronizar) y cualquier alteración se rechaza.
+
+**Resultado (2026-12-09):** 103 pruebas pasando, entre ellas las siete exigidas en CLAUDE.md (`QrTest`) y los dos casos del criterio de terminado. Con el servidor real: reserva → comprobante con QR → validación → turno, y el segundo intento se rechaza («ya fue usado»). Decisiones tomadas:
+
+- **Origen de los QR en esta etapa:** la ventanilla reserva citas para otro día (por teléfono o en persona) con los cupos presenciales y de prioridad, y entrega un comprobante de 80 mm con QR y código corto, sin nombre ni CI. La Etapa 6 reutiliza el mismo `ReservadorCitas`, que en el central solo asigna cupos en línea.
+- **Documento en la firma:** CI + complemento, sin expedición, en mayúsculas y sin separadores (`7845123-1b` = `78451231B`); para quien no tiene CI, su código temporal `SD-…`.
+- **Código corto** `XXXX-XXXX`: 40 bits de un HMAC distinto del de la firma, en el alfabeto de Crockford (sin I, L, O ni U); acepta minúsculas, sin guion y O por 0. Solo sirve para citas que ya están en la base local.
+- **Cita no sincronizada:** se verifica con el CI escrito del carnet. Como el QR no dice el servicio, la ventanilla lo pregunta y elige al paciente local con ese CI (o lo registra y vuelve). La cita se crea con **el mismo id** del QR, en el cupo de esa hora si sigue libre o en el primer presencial disponible.
+- **Claves:** en el local, `SALUD_QR_KEY` y `SALUD_QR_KEY_ANTERIOR` en `.env`; en el central, cifradas en `cit_claves_qr` (tabla del módulo, no de `centros`, para que el núcleo no conozca el QR). `php artisan salud:qr-clave` las genera, instala (`--clave=`) y rota; la anterior solo valida, nunca firma.
+- **Uso único:** `cit_qr_usados` (PK `cita_id`) registra quién validó, si fue con QR o código corto, y si se escribió el CI. Además, una cita que ya no está reservada (presente, atendida, cancelada) se rechaza.
+- **Lectura:** lector USB (actúa como teclado, el campo tiene el foco) o cámara con `html5-qrcode` 2.3.9 (Apache-2.0), en un archivo aparte de 370 kB que solo se descarga al pulsar «Usar cámara». El QR se dibuja en SVG con `chillerlan/php-qrcode` 5.0.5 (MIT/Apache-2.0), sin GD.
+- **Límite del navegador:** la cámara solo funciona en `localhost` o con https. En la red del centro (http://192.168…) se usa el lector USB o el código corto; https local se evaluará en la Etapa 7.
+- **Para el piloto (Etapa 7):** configurar los lectores USB con la distribución de teclado del equipo (español latinoamericano). Si no coincide, el lector escribe mal caracteres como `|`, `-` y `_`.
+- Las citas reservadas entran a la cola por orden de llegada, igual que las demás. Si en el piloto hace falta respetar la hora reservada, se ajustará el orden de la cola.
 
 ## Etapa 5 — Servidor central y sincronización
 

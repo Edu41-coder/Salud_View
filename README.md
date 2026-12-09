@@ -62,7 +62,8 @@ En el archivo `.env`:
 | `SALUD_MODO` | `central` / `local` | `central`: servidor en la nube. `local`: servidor dentro del centro de salud |
 | `SALUD_CENTRO` | p. ej. `CS-045` | Código del centro (obligatorio en modo local) |
 | `SALUD_MODULOS` | p. ej. `citas` | Módulos activos, separados por comas |
-| `SALUD_QR_KEY` | clave secreta | Firma de los QR (Etapa 4). Nunca se sube a Git |
+| `SALUD_QR_KEY` | `base64:…` | Clave con la que el centro firma y valida los QR. Se genera con `php artisan salud:qr-clave`. Nunca se sube a Git |
+| `SALUD_QR_KEY_ANTERIOR` | `base64:…` | Clave anterior tras una rotación: sigue validando los QR ya entregados |
 
 ## Estructura
 

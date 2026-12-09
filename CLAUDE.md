@@ -151,9 +151,12 @@ Flujo de validación en ventanilla:
 
 Reglas:
 
-- **Una clave por centro.** En el central se guarda cifrada en la tabla `centros`; en el local va en `.env` (`SALUD_QR_KEY`). Nunca se escribe en el código ni se sube a Git. Se rota periódicamente.
-- Junto al QR se muestra un **código corto de respaldo** (`XXXX-XXXX`) para escribirlo a mano.
-- La lógica vive en un único servicio (`modulos/Citas/Services/Qr/`) y tiene pruebas para: firma válida, campo alterado, CI equivocado, otro centro, otra fecha, QR ya usado y clave equivocada.
+- **Una clave por centro** (`base64:` + 32 bytes). En el central se guarda cifrada en `cit_claves_qr`; en el local va en `.env` (`SALUD_QR_KEY`). Nunca se escribe en el código ni se sube a Git. Se genera, instala y rota con `php artisan salud:qr-clave`; al rotar, la anterior (`SALUD_QR_KEY_ANTERIOR`) sigue validando pero ya no firma.
+- **Documento que se firma:** CI + complemento, sin expedición, en mayúsculas y sin separadores (`FirmaQr::documentoDe`); para quien no tiene CI, su código temporal.
+- Junto al QR se muestra un **código corto de respaldo** (`XXXX-XXXX`, alfabeto de Crockford, derivado de otro HMAC). Solo valida citas que ya están en la base local.
+- La lógica vive en `modulos/Citas/Services/Qr/` (`FirmaQr`, `ValidadorQr`, `CanjeadorQr`, `ClavesQr`) y tiene pruebas para: firma válida, campo alterado, CI equivocado, otro centro, otra fecha, QR ya usado y clave equivocada (`QrTest`).
+- Las reservas pasan por `ReservadorCitas`, que solo asigna los cupos del canal de su servidor (local: presencial y prioridad; central: en línea).
+- La cámara del navegador solo funciona en `localhost` o con https; en la red del centro se usa el lector USB o el código corto.
 
 ## Convenciones
 
@@ -180,6 +183,7 @@ composer run dev                 # servidor + vite + cola
 php artisan test                 # pruebas
 php artisan salud:generar-cupos  # generar la agenda (--dias=14)
 php artisan salud:liberar-cupos  # pasar a ventanilla los cupos en línea no reservados
+php artisan salud:qr-clave       # generar o rotar la clave QR (local: en .env; central: --centro=CS-045)
 php artisan schedule:work        # correr las tareas programadas en desarrollo
 php artisan salud:sync           # (etapa 5) sincronizar manualmente con el central
 ```
