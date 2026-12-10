@@ -38,7 +38,7 @@
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="SALUD_MODO" value="local"/>
         <env name="SALUD_CENTRO" value="CS-TEST"/>
-        <env name="SALUD_MODULOS" value="citas,historia,farmacia"/>
+        <env name="SALUD_MODULOS" value="citas,historia,farmacia,odontologia,vacunas,referencias"/>
         <!-- Claves solo para pruebas (no se usan en ningún centro). -->
         <env name="SALUD_RED_CLAVE" value="0f870b8c1656de8978d8f5f38e5c7dffec258592733da09a5c57a811ae80398a"/>
         <env name="SALUD_SYNC_URL" value=""/>

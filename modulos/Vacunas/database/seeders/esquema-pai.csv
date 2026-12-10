@@ -1,0 +1,27 @@
+vacuna;nombre;protege;dosis;etiqueta;edad_dias;edad_maxima_dias;sexo
+BCG;BCG;Tuberculosis (formas graves);1;Única;0;364;
+PENTA;Pentavalente;Difteria, tos ferina, tétanos, hepatitis B y Haemophilus influenzae tipo b;1;1.ª;60;;
+PENTA;Pentavalente;Difteria, tos ferina, tétanos, hepatitis B y Haemophilus influenzae tipo b;2;2.ª;120;;
+PENTA;Pentavalente;Difteria, tos ferina, tétanos, hepatitis B y Haemophilus influenzae tipo b;3;3.ª;180;;
+POLIO;Antipoliomielítica;Poliomielitis;1;1.ª;60;;
+POLIO;Antipoliomielítica;Poliomielitis;2;2.ª;120;;
+POLIO;Antipoliomielítica;Poliomielitis;3;3.ª;180;;
+POLIO;Antipoliomielítica;Poliomielitis;4;Refuerzo 1;540;;
+POLIO;Antipoliomielítica;Poliomielitis;5;Refuerzo 2;1461;;
+ROTA;Antirrotavirus;Diarrea por rotavirus;1;1.ª;60;;
+ROTA;Antirrotavirus;Diarrea por rotavirus;2;2.ª;120;;
+NEUMO;Antineumocócica;Neumonía, meningitis y otitis por neumococo;1;1.ª;60;;
+NEUMO;Antineumocócica;Neumonía, meningitis y otitis por neumococo;2;2.ª;120;;
+NEUMO;Antineumocócica;Neumonía, meningitis y otitis por neumococo;3;3.ª;180;;
+INFLU;Influenza pediátrica;Influenza estacional;1;1.ª;180;;
+INFLU;Influenza pediátrica;Influenza estacional;2;2.ª;210;;
+SRP;SRP;Sarampión, rubéola y paperas;1;1.ª;365;;
+SRP;SRP;Sarampión, rubéola y paperas;2;2.ª;540;;
+FA;Antiamarílica;Fiebre amarilla;1;Única;365;;
+DPT;DPT;Difteria, tos ferina y tétanos;1;Refuerzo 1;540;;
+DPT;DPT;Difteria, tos ferina y tétanos;2;Refuerzo 2;1461;;
+VPH;VPH;Virus del papiloma humano;1;Única;3653;;
+DT;dT;Difteria y tétanos (mujeres en edad fértil y embarazadas);1;1.ª;;;
+DT;dT;Difteria y tétanos (mujeres en edad fértil y embarazadas);2;2.ª;;;
+DT;dT;Difteria y tétanos (mujeres en edad fértil y embarazadas);3;3.ª;;;
+INFLA;Influenza adultos;Influenza estacional;1;Anual;;;

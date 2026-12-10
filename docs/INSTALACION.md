@@ -121,9 +121,9 @@ Como es el primer (y único) VirtualHost, responde a cualquier dirección: desde
 
    SALUD_MODO=local
    SALUD_CENTRO=CS-045          # código que el central le dio a este centro
-   SALUD_MODULOS=citas,historia,farmacia  # historia y farmacia son opcionales
+   SALUD_MODULOS=citas,historia,farmacia  # opcionales: historia, farmacia, odontologia, vacunas, referencias
 
-   SALUD_RED_CLAVE=             # la entrega el central: igual en toda la red
+   SALUD_RED_CLAVE=             # la entrega el central: igual en toda la red (obligatoria con referencias)
    SALUD_SYNC_URL=              # https://… del servidor central (vacío = sin sincronización)
    SALUD_SYNC_TOKEN=            # lo genera el central: php artisan salud:sync-token CS-045
 
@@ -176,6 +176,24 @@ php artisan salud:oms C:\instalacion\oms\peso-estatura-ninos.txt --indicador=pes
 
 Son 4 indicadores × 2 sexos = 8 archivos (peso para la edad, longitud/talla para la edad, peso para la longitud y peso para la estatura). También acepta un CSV único con las columnas `indicador;sexo;x;l;m;s`. Repetir la importación reemplaza las filas, no las duplica. Sin las tablas, los controles se guardan sin puntaje y `salud:verificar` lo avisa.
 
+#### Esquema de vacunación (si se usan las vacunas)
+
+El módulo de vacunas trae un esquema **de referencia** (`modulos/Vacunas/database/seeders/esquema-pai.csv`), que se carga con `php artisan db:seed`. **Revísalo con el PAI del SEDES** antes de usarlo. Si cambia, prepara un CSV con las columnas `vacuna;nombre;protege;dosis;etiqueta;edad_dias;edad_maxima_dias;sexo` (edad en días; `edad_dias` vacío = a demanda) y cárgalo:
+
+```bat
+php artisan salud:pai C:\instalacion\esquema-pai.csv
+```
+
+El archivo reemplaza el esquema completo: las dosis que no estén en él dejan de mostrarse en el carnet (las ya aplicadas se conservan). Debe ser **el mismo en todos los centros del municipio**, porque el carnet se comparte entre ellos.
+
+#### Módulos opcionales
+
+Cada módulo se activa o se quita en `SALUD_MODULOS` sin tocar los demás. Después de agregar uno, corre `php artisan migrate` (crea sus tablas) y `php artisan optimize`. Al quitarlo, sus tablas quedan en la base sin uso.
+
+- `odontologia`: necesita una ficha de personal con la profesión odontología.
+- `vacunas`: el carnet se comparte con los centros del mismo municipio por medio del central.
+- `referencias`: necesita `SALUD_RED_CLAVE` (cifra las hojas que viajan entre centros) y la sincronización configurada; sin ellos, solo sirve para referencias impresas. `salud:verificar` avisa si falta la clave.
+
 ### 3.7 Catálogo de medicamentos (si se usa la farmacia)
 
 Viene un catálogo básico (unos 40 medicamentos del primer nivel, sin código). Para cargar la LINAME completa, prepara un CSV con las columnas `codigo;nombre_generico;concentracion;forma_farmaceutica;unidad`:
@@ -200,7 +218,7 @@ Pide la contraseña dos veces (no se ve al escribir). Con esa cuenta el director
 php artisan salud:usuario salud.lapaz --nombre="Nombre" --rol=municipio --departamento=LP --municipio="La Paz"
 ```
 
-El municipio se escribe igual que en la ficha de los centros. Para que el central muestre el **consolidado**, activa en su `.env` los mismos módulos que usan los centros (`SALUD_MODULOS=citas,historia,farmacia`).
+El municipio se escribe igual que en la ficha de los centros. Para que el central muestre el **consolidado**, activa en su `.env` los mismos módulos que usan los centros (p. ej. `SALUD_MODULOS=citas,historia,farmacia,odontologia,vacunas,referencias`). El central también necesita `SALUD_RED_CLAVE` si se usan las referencias.
 
 ### 3.9 Optimizar
 

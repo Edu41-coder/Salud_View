@@ -35,8 +35,9 @@ class SyncServiceProvider extends ServiceProvider
 
     public function boot(RegistroSync $registro): void
     {
-        $registro->registrar(EntidadSync::para(Centro::class)->orden(10)
-            ->baja(fn ($q, Centro $centro) => $q->where('id', $centro->id)));
+        // El directorio de la red (Etapa 13): cada centro conoce a los demás, para referir
+        // pacientes y para recibir sus vacunas. Son datos públicos del establecimiento.
+        $registro->registrar(EntidadSync::para(Centro::class)->orden(10)->baja(fn ($q) => $q));
         $registro->registrar(EntidadSync::para(Servicio::class)->orden(10)
             ->baja(fn ($q) => $q));
 

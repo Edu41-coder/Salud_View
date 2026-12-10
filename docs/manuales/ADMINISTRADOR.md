@@ -45,6 +45,7 @@ El menú **Reportes** reúne los informes de los módulos activos, cada uno con 
 - **Citas:** los indicadores de atención (ver arriba).
 - **Consulta externa:** producción (nuevas y repetidas por edad y sexo), morbilidad CIE-10 y vigilancia epidemiológica semanal. Ver el [manual de la historia clínica](HISTORIA_CLINICA.md#reportes-para-el-snis). El administrador ve estos reportes, pero no la historia clínica.
 - **Farmacia:** movimiento mensual de medicamentos. Ver el [manual de farmacia](FARMACIA.md#movimiento-mensual).
+- **Vacunas, Odontología y Referencias** (si el centro usa esos módulos): dosis aplicadas, atención odontológica con CPO-D y ceo-d, y referencias enviadas y recibidas. Ver los manuales de [vacunas](VACUNAS.md), [odontología](ODONTOLOGIA.md) y [referencias](REFERENCIAS.md).
 
 Cada noche el centro calcula las cifras de estos reportes (solo números) y las manda al central con la sincronización, para el **consolidado municipal** que ve el responsable municipal de salud.
 
@@ -53,6 +54,10 @@ Los eventos de vigilancia y sus códigos CIE-10 se ajustan en `modulos/HistoriaC
 ## Farmacia
 
 Si el centro usa el módulo de farmacia, el administrador también puede entrar a **Farmacia** (ver el [manual de farmacia](FARMACIA.md)). Al empezar: revisa el **Catálogo**, fija el **stock mínimo** de los medicamentos que más se usan y registra el saldo inicial con un **Ingreso de medicamentos** (documento: «Inventario inicial»).
+
+## Vacunas, odontología y referencias
+
+Son módulos opcionales: el técnico los activa en la configuración. Para que alguien los use, su cuenta tiene que tener el rol **médico** o **enfermería** y estar vinculada a su ficha de **Personal** activa. El odontólogo necesita además la profesión **odontología** en su ficha. Las referencias (enviadas o recibidas) solo las ve el personal de salud: el administrador ve sus cifras en **Reportes**.
 
 ## Seguridad
 

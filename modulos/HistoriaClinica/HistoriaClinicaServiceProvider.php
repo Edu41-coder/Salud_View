@@ -90,7 +90,8 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
             PeriodoCifras::MES, fn (string $centro, Periodo $p) => app(ReportesClinicos::class)->programas($centro, $p), 'historia::consolidado.programas');
 
         // Enlace «Historia clínica» en el consultorio y en la ficha del paciente.
-        $acciones->registrar(fn (Paciente $paciente, User $usuario) => Gate::forUser($usuario)->allows('historia.acceder')
+        $acciones->registrar(fn (Paciente $paciente, User $usuario, array $contexto = []) => ($contexto['modulo'] ?? null) !== 'historia'
+            && Gate::forUser($usuario)->allows('historia.acceder')
             ? ['etiqueta' => 'Historia clínica', 'url' => route('historia.paciente', $paciente)]
             : null);
 

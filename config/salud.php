@@ -3,6 +3,9 @@
 use Modulos\Citas\CitasServiceProvider;
 use Modulos\Farmacia\FarmaciaServiceProvider;
 use Modulos\HistoriaClinica\HistoriaClinicaServiceProvider;
+use Modulos\Odontologia\OdontologiaServiceProvider;
+use Modulos\Referencias\ReferenciasServiceProvider;
+use Modulos\Vacunas\VacunasServiceProvider;
 
 /*
 |--------------------------------------------------------------------------
@@ -80,6 +83,9 @@ return [
         'citas' => CitasServiceProvider::class,
         'historia' => HistoriaClinicaServiceProvider::class,
         'farmacia' => FarmaciaServiceProvider::class,
+        'odontologia' => OdontologiaServiceProvider::class,
+        'vacunas' => VacunasServiceProvider::class,
+        'referencias' => ReferenciasServiceProvider::class,
     ],
 
 ];

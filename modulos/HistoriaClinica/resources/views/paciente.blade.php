@@ -2,6 +2,9 @@
     <x-encabezado :titulo="$paciente->nombre_completo"
                   :subtitulo="$paciente->documento.' · '.$paciente->edad.' años · '.$paciente->sexo->etiqueta()">
         <div class="flex flex-wrap gap-2">
+            @foreach ($acciones as $accion)
+                <x-boton :href="$accion['url']" variante="secundario">{{ $accion['etiqueta'] }}</x-boton>
+            @endforeach
             <x-boton :href="route('historia.preconsultas.create', $paciente)" variante="secundario">Preconsulta</x-boton>
             @if ($esMedico)
                 <form method="POST" action="{{ route('historia.consultas.store', $paciente) }}">

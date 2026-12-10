@@ -119,7 +119,8 @@ class ApiSyncTest extends TestCase
         $respuesta = $this->withToken($this->token)->getJson('/api/v1/sync/bajar')->assertOk();
         $porEntidad = collect($respuesta->json('cambios'))->groupBy('entidad')->map(fn ($c) => $c->pluck('id')->all());
 
-        $this->assertSame([$this->centro->id], $porEntidad['centros']);
+        // Todos los centros: el directorio de la red (destinos de referencias, carnet compartido).
+        $this->assertEqualsCanonicalizing(Centro::pluck('id')->all(), $porEntidad['centros']);
         $this->assertContains($servicio->id, $porEntidad['servicios']);
         $this->assertSame([$cita->id], $porEntidad['cit_citas']);
         $this->assertSame([$paciente->id], $porEntidad['pacientes']);

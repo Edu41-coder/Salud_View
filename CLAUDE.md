@@ -1,6 +1,6 @@
 # CLAUDE.md — Salud View
 
-Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** en el central (Etapa 11) y la **Historia Clínica v2** con enfermería (Etapa 12).
+Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** en el central (Etapa 11) la **Historia Clínica v2** con enfermería (Etapa 12) y, en la Etapa 13, tres módulos clínicos opcionales: **Odontología**, **Vacunas** y **Referencias**.
 
 - Plan por etapas y estado actual: [docs/ETAPAS.md](docs/ETAPAS.md). Antes de empezar una tarea, revisa en qué etapa estamos y no adelantes trabajo de etapas futuras sin pedirlo.
 - Mapa de la base de datos: [docs/MODELO_DATOS.md](docs/MODELO_DATOS.md) (se crea en la Etapa 0). Mantenlo al día cuando cambie una migración.
@@ -36,7 +36,8 @@ Salud_View/
 ├── modulos/
 │   ├── Citas/              ← primer módulo (etapas 1–7)
 │   ├── HistoriaClinica/    ← segundo módulo (etapa 8)
-│   └── Farmacia/           ← tercer módulo (etapa 9)
+│   ├── Farmacia/           ← tercer módulo (etapa 9)
+│   └── Odontologia/  Vacunas/  Referencias/   ← opcionales (etapa 13)
 └── docs/
 ```
 
@@ -59,7 +60,7 @@ modulos/Citas/
 - **Enlaces sobre un paciente:** un módulo ofrece enlaces en pantallas de otros (p. ej. «Historia clínica» en el consultorio de Citas y en la ficha del paciente) registrándolos en `App\Support\AccionesPaciente`; la pantalla los muestra con `->para($paciente, $usuario)` sin conocer al módulo.
 - **Lectura de la configuración:** siempre a través de `App\Support\Salud` (`modo()`, `esCentral()`, `esLocal()`, `centro()`, `modulos()`), que valida los valores.
 - **Reglas de dependencia:** un módulo puede usar el núcleo, pero el núcleo no conoce los módulos. Entre módulos se comunican por **eventos** (p. ej. `Citas` emite `CitaAtendida` y `HistoriaClinica` lo escucha), sin llamadas directas, para que cada módulo funcione aunque los otros estén desactivados.
-- Las tablas de cada módulo llevan un prefijo: `cit_`, `hcl_`, `far_`. Las del núcleo no llevan prefijo.
+- Las tablas de cada módulo llevan un prefijo: `cit_`, `hcl_`, `far_`, `odo_`, `vac_`, `ref_`. Las del núcleo no llevan prefijo.
 
 ```
 Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► Farmacia
@@ -120,6 +121,7 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - **Conflictos:** si solo un lado cambió, se aplica lo más nuevo; si cambiaron los dos, gana el dueño (`origen`) y el perdedor adopta los datos ganadores. `sync_conflictos` guarda solo nombres de campos. Los errores se guardan como código (`sql-1062`), nunca con el mensaje de la base.
 - **API v1** (`routes/api.php`, `/api/v1/sync/subir|bajar`): solo en el central (middleware `SoloCentral`, que corre antes que `auth` y responde 404 en el local). Un token Sanctum por centro (`Centro` es `Authenticatable`); un centro solo escribe filas de su `centro_id`. La API no pasa por `TrimStrings` ni `ConvertEmptyStringsToNull`.
 - **Configuración del local:** `SALUD_SYNC_URL` (https), `SALUD_SYNC_TOKEN` (de `php artisan salud:sync-token CS-001` en el central) y `SALUD_RED_CLAVE`. Tareas: `salud:sync` cada 2 minutos y `salud:sync --completo` a las 22:30, solo si están configurados.
+- **Directorio de la red:** los `centros` bajan a todos los centros (destinos de referencias, carnet de vacunas compartido).
 - Los cupos no viajan como tabla: se generan igual en ambos lados y el cupo acompaña a su cita como adjunto.
 - **Pruebas:** `tests/Feature/Sync/DosInstanciasTest` usa una segunda base `salud_view_test_central` (se crea sola), cambia de instancia con `enCentral()`, dirige `Http::fake` al kernel real y simula cortes con `Http::failedConnection()`.
 
@@ -160,6 +162,15 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - **En el centro:** `App\Support\Cifras\GeneradorCifras` (`salud:cifras`, a las 22:15) guarda en `cifras` los 2 últimos meses y las 3 últimas semanas epidemiológicas (`PeriodoCifras`). Ids UUID v5 de centro + reporte + periodo; la tabla sube con la sincronización como cualquier otra.
 - **En el central:** `/consolidado` (`ConsolidadoController`, middleware `SoloCentral`, Gate `consolidado.ver`). `Consolidador::sumar()` suma recursivamente; `Ambito` decide los centros (el rol `municipio` siempre el suyo; `admin_central` elige departamento y municipio). Lo que no es sumable (CPM, meses de existencia) se recalcula después de sumar. El central necesita los módulos activos para tener sus vistas.
 - **Solo números:** nunca nombres de pacientes ni de profesionales, ni textos clínicos.
+
+### Odontología, Vacunas y Referencias (Etapa 13)
+
+- **Tres módulos opcionales** (`odontologia`, `vacunas`, `referencias` en `SALUD_MODULOS`; rutas `/odontologia`, `/vacunas`, `/referencias`). Se quitan sacándolos de `SALUD_MODULOS`: ninguno importa clases de otro, la historia clínica muestra sus enlaces por `AccionesPaciente` (contexto `['modulo' => 'historia']`).
+- **Acceso:** `App\Support\PersonalDeSalud::de($user, Rol ...)` = ficha de `Personal` activa en el centro con rol médico o enfermería (por defecto). Sus Gates `<modulo>.acceder` y `<modulo>.reportes` (este suma `admin_centro`); `odontologia.registrar` exige la profesión odontología.
+- **Odontología** (no se sincroniza): `Services/Odontograma` (piezas FDI, caras `V L M D O`, `normalizar`, índices CPO-D y ceo-d), `RegistroOdontologico` (cada atención copia el odontograma anterior; la corrige su autor el mismo día) y `ReporteOdontologia`. Motivo y observaciones con `encrypted`.
+- **Vacunas:** esquema en `vac_esquema` (`salud:pai`; el CSV que viene es de referencia, a revisar con el PAI), `Services/Vacunacion` (registrar, anular) y `Services/Carnet` (estado de cada dosis). `vac_dosis` sube y baja a los centros del **mismo municipio** (carnet compartido), sin `personal_id`.
+- **Referencias:** `Services/Derivaciones` (enviar, recibir, responder, anular). La referencia es del origen y baja solo al destino; la contrarreferencia es de quien la escribe y baja a los dos. Destino externo: se imprime y el origen registra la respuesta en papel. Solo la ven origen y destino. Los textos usan el cast `App\Casts\CifradoRed` (clave derivada de `SALUD_RED_CLAVE`, igual en toda la red; sin ella lanza `RuntimeException` y `salud:verificar` da error); el profesional viaja como texto, nunca su `personal_id`.
+- Los tres registran un reporte consolidable (`odontologia.atencion`, `vacunas.dosis`, `referencias.resumen`).
 
 ### Portal del paciente (Etapa 6)
 
@@ -245,6 +256,7 @@ php artisan salud:restaurar archivo.sql.gz.cif  # restaurar (--base=otra, --desc
 php artisan salud:cie10 cie10.csv  # cargar o actualizar el catálogo CIE-10 oficial (sin archivo: el básico)
 php artisan salud:liname liname.csv  # cargar o actualizar el catálogo de medicamentos (sin archivo: el básico)
 php artisan salud:oms tabla.txt --indicador=peso_edad --sexo=F  # importar una tabla LMS de la OMS (o un CSV indicador;sexo;x;l;m;s)
+php artisan salud:pai esquema.csv  # cargar o actualizar el esquema de vacunación (sin archivo: el de referencia)
 php artisan salud:cifras         # (centro) calcular las cifras del consolidado municipal (--meses=2 --semanas=3)
 ```
 

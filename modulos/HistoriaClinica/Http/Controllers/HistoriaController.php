@@ -6,6 +6,7 @@ use App\Enums\Sexo;
 use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
 use App\Models\Paciente;
+use App\Support\AccionesPaciente;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -90,6 +91,8 @@ class HistoriaController extends Controller
                 ? ControlCrecimiento::where('paciente_id', $paciente->id)->where('centro_id', $usuario->centro_id)->latest('fecha')->first()
                 : null,
             'menorDeCinco' => $menorDeCinco,
+            // Enlaces de otros módulos activos (vacunas, odontograma, referir…).
+            'acciones' => app(AccionesPaciente::class)->para($paciente, $usuario, ['modulo' => 'historia']),
         ]);
     }
 

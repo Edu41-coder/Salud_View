@@ -5,6 +5,7 @@ namespace Modulos\HistoriaClinica\Policies;
 use App\Enums\Rol;
 use App\Models\Personal;
 use App\Models\User;
+use App\Support\PersonalDeSalud;
 use Modulos\HistoriaClinica\Models\Consulta;
 
 /**
@@ -26,13 +27,7 @@ class ConsultaPolicy
      */
     public static function profesional(User $user): ?Personal
     {
-        if ($user->centro_id === null || ! $user->tieneRol(Rol::Medico)) {
-            return null;
-        }
-
-        $personal = $user->personal;
-
-        return $personal && $personal->activo && $personal->centro_id === $user->centro_id ? $personal : null;
+        return PersonalDeSalud::de($user, Rol::Medico);
     }
 
     /**
@@ -41,13 +36,7 @@ class ConsultaPolicy
      */
     public static function personalDeSalud(User $user): ?Personal
     {
-        if ($user->centro_id === null || ! $user->tieneRol(Rol::Medico, Rol::Enfermeria)) {
-            return null;
-        }
-
-        $personal = $user->personal;
-
-        return $personal && $personal->activo && $personal->centro_id === $user->centro_id ? $personal : null;
+        return PersonalDeSalud::de($user, Rol::Medico, Rol::Enfermeria);
     }
 
     public function acceder(User $user): bool

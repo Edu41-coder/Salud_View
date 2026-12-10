@@ -2,6 +2,8 @@
 
 Para médicos, odontólogos y demás profesionales que escriben la consulta. Entra a **Historia clínica** desde el inicio. Solo la ven los profesionales del centro: tu cuenta tiene que tener el rol **médico** y estar vinculada a tu ficha de **Personal** (lo hace el administrador). Enfermería tiene su propio rol y su [manual](ENFERMERIA.md).
 
+Si el centro usa los módulos de **vacunas**, **odontología** o **referencias**, la historia del paciente muestra arriba los botones **Carnet de vacunas**, **Odontograma** y **Referir**. Ver los manuales de [vacunas](VACUNAS.md), [odontología](ODONTOLOGIA.md) y [referencias](REFERENCIAS.md).
+
 ## Registrar una consulta
 
 Desde el consultorio: cuando el paciente está en atención, pulsa **Historia clínica ↗** (se abre en otra pestaña, así la cola sigue a la vista). O busca al paciente en **Historia clínica** por CI o por nombre.

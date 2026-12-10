@@ -23,6 +23,9 @@ use Modulos\HistoriaClinica\Enums\EstadoConsulta;
 use Modulos\HistoriaClinica\Models\Consulta;
 use Modulos\HistoriaClinica\Models\ControlCrecimiento;
 use Modulos\HistoriaClinica\Models\Embarazo;
+use Modulos\Odontologia\Models\Atencion;
+use Modulos\Referencias\Models\Referencia;
+use Modulos\Vacunas\Models\Dosis;
 use Tests\TestCase;
 
 /**
@@ -227,6 +230,41 @@ class PantallasTest extends TestCase
         $this->actingAs(User::where('usuario', 'dra.mamani')->sole())
             ->get(route('historia.reportes.morbilidad', ['desde' => today()->subDays(45)->toDateString(), 'hasta' => today()->toDateString()]))
             ->assertSee('A09');
+    }
+
+    public function test_pantallas_de_vacunas_odontologia_y_referencias(): void
+    {
+        $atencion = Atencion::with('paciente')->firstOrFail();
+        $vacunado = Dosis::with('paciente')->firstOrFail()->paciente;
+        $recibida = Referencia::whereNotNull('centro_destino_id')->where('origen', '!=', 'CS-001')->firstOrFail();
+        $enviadas = Referencia::where('origen', 'CS-001')->get();
+        $this->assertNotEmpty($enviadas);
+
+        // Enfermería: carnet de vacunas, ve el odontograma (sin registrar) y refiere.
+        $this->actingAs(User::where('usuario', 'enf.ticona')->sole());
+        $this->get(route('historia.paciente', $vacunado))->assertOk()->assertSee('Carnet de vacunas');
+        foreach ([
+            route('vacunas.inicio'), route('vacunas.inicio', ['q' => 'a']), route('vacunas.carnet', $vacunado),
+            route('odontologia.inicio'), route('odontologia.paciente', $atencion->paciente), route('odontologia.atenciones.show', $atencion),
+            route('referencias.inicio'), route('referencias.inicio', ['q' => 'a']), route('referencias.create', $vacunado),
+            route('referencias.show', $recibida), route('referencias.imprimir', $recibida),
+            ...$enviadas->flatMap(fn (Referencia $r) => [route('referencias.show', $r), route('referencias.imprimir', $r)]),
+        ] as $url) {
+            $this->get($url)->assertOk();
+        }
+        $this->get(route('odontologia.atenciones.create', $atencion->paciente))->assertForbidden();
+
+        // Odontólogo: nueva atención (con el odontograma anterior) y corrección.
+        $this->actingAs(User::where('usuario', 'dr.choque')->sole());
+        $this->get(route('odontologia.atenciones.create', $atencion->paciente))->assertOk();
+        $this->get(route('odontologia.atenciones.create', $vacunado))->assertOk();
+
+        // Reportes de los tres módulos.
+        $this->actingAs(User::where('usuario', 'admin.centro')->sole());
+        foreach ([route('vacunas.reporte'), route('odontologia.reporte'), route('referencias.reporte'),
+            route('vacunas.reporte', ['formato' => 'csv']), route('odontologia.reporte', ['formato' => 'csv']), route('referencias.reporte', ['formato' => 'csv'])] as $url) {
+            $this->get($url)->assertOk();
+        }
     }
 
     public function test_el_menu_muestra_solo_lo_que_cada_rol_puede_usar(): void

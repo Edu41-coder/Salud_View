@@ -6,11 +6,11 @@ Mapa completo de la base de datos `salud_view` (MariaDB, `utf8mb4`). Las tablas 
 
 - **Clave primaria:** UUID v7 (`HasUuids`) en todas las tablas del dominio, para que los registros creados en el central y en cada centro nunca choquen. Las tablas internas de Laravel mantienen su clave original.
 - **Ids deterministas** (excepciones a UUID v7, para que dos instancias sin conexión creen el mismo registro): `centros`, `servicios` y `cit_feriados` usan UUID v5 de su clave natural (trait `IdDeterminista`); `cit_cupos` usa UUID v5 de (horario, fecha, hora); `pacientes` con CI usa un id derivado por HMAC con `SALUD_RED_CLAVE` (`Paciente::idPara`), que no revela el CI.
-- **Prefijos:** el núcleo no lleva prefijo; el módulo Citas usa `cit_`, Historia Clínica `hcl_` y Farmacia `far_`.
+- **Prefijos:** el núcleo no lleva prefijo; el módulo Citas usa `cit_`, Historia Clínica `hcl_`, Farmacia `far_`, Odontología `odo_`, Vacunas `vac_` y Referencias `ref_`.
 - **Columnas de sincronización** (tablas marcadas con 🔄): `origen` (`central` / código de la instalación que creó el registro, según `SALUD_CENTRO`), `sincronizado_en` (nullable; el `updated_at` de la última versión acordada con el otro lado: si `updated_at` es posterior, hay cambios pendientes), además de `created_at` y `updated_at` de Laravel. En las migraciones: `$table->sincronizable()`; en los modelos: el trait `App\Models\Concerns\Sincronizable`.
 - **Auditoría:** los modelos con el trait `Auditable` anotan en `auditoria` las altas, ediciones y bajas hechas por un usuario autenticado.
 - **Borrado:** las tablas del dominio usan *soft deletes* (`deleted_at`). Los datos de salud no se borran físicamente.
-- **Datos sensibles** (🔒): se guardan cifrados con el cifrado de Laravel (`encrypted` cast).
+- **Datos sensibles** (🔒): se guardan cifrados con el cifrado de Laravel (`encrypted` cast, con `APP_KEY`). Los que viajan entre centros (🔒🌐, solo en Referencias) usan el cast `App\Casts\CifradoRed`, con una clave derivada de `SALUD_RED_CLAVE`, la misma en toda la red.
 
 ## Diagrama general
 
@@ -60,7 +60,7 @@ erDiagram
 ## Núcleo (`app/`)
 
 ### `centros` 🔄 — Etapa 1
-Establecimientos de salud. Se crean en el central y se descargan a cada centro.
+Establecimientos de salud. Se crean en el central y **todos** se descargan a cada centro (directorio de la red, desde la Etapa 13: destinos de referencias y carnet de vacunas).
 
 | Columna | Tipo | Notas |
 |---|---|---|
@@ -525,6 +525,111 @@ Kárdex: solo inserción (el modelo impide editar y borrar).
 | `far_dispensaciones` | id, receta_id, user_id, created_at. Sus lotes y cantidades están en `far_movimientos` |
 
 Auditoría: catálogo y cambios de estado de las recetas (nombres de campos) y `ver` al abrir una receta.
+
+---
+
+## Módulo Odontología (`modulos/Odontologia/`, prefijo `odo_`) — Etapa 13
+No se sincroniza: queda en el centro, como la historia clínica.
+
+### `odo_atenciones` 🔒
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id, paciente_id, personal_id | uuid | FK. `personal_id`: el odontólogo |
+| fecha | datetime | |
+| primera_vez | boolean | Primera atención del año del paciente en el centro (SNIS) |
+| motivo, observaciones | text 🔒 | Nullable |
+| cariados, perdidos, obturados | tinyint | CPO-D, calculado al guardar (piezas permanentes; una pieza cuenta una vez: P > C > O) |
+| cariados_temporales, extraccion_temporales, obturados_temporales | tinyint | ceo-d (piezas temporales: e > c > o) |
+| timestamps | | |
+
+### `odo_hallazgos` y `odo_procedimientos`
+
+| Tabla | Columnas |
+|---|---|
+| `odo_hallazgos` | id, atencion_id (cascade), pieza (FDI 11–48 y 51–85), cara (`O`, `M`, `D`, `V`, `L`; null = toda la pieza), hallazgo (`caries`, `obturado`, `sellante` por cara; `ausente`, `extraccion`, `corona`, `endodoncia`, `fractura` por pieza). Único (atencion, pieza, cara) |
+| `odo_procedimientos` | id, atencion_id (cascade), pieza (nullable), tipo (`examen`, `profilaxis`, `fluor`, `sellante`, `obturacion`, `exodoncia`, `destartraje`, `endodoncia`, `urgencia`, `otro`) |
+
+Auditoría: altas y correcciones (nombres de campos) y `ver-odontologia` al abrir el odontograma de un paciente.
+
+---
+
+## Módulo Vacunas (`modulos/Vacunas/`, prefijo `vac_`) — Etapa 13
+
+### `vac_esquema`
+Esquema de vacunación de la instalación (`salud:pai`). El archivo que viene (`esquema-pai.csv`) es de referencia: revisarlo con el PAI.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | bigint | PK |
+| vacuna | varchar(20) | Código corto: `BCG`, `PENTA`, `SRP`… Único con `dosis` |
+| vacuna_nombre | varchar(100) | |
+| protege | varchar(200) | Nullable |
+| dosis | tinyint | Número de dosis |
+| etiqueta | varchar(40) | «1.ª», «Refuerzo 1», «Única» |
+| edad_dias | smallint | Nullable: null = a demanda (sin edad) |
+| edad_maxima_dias | smallint | Nullable |
+| sexo | char(1) | Nullable (ambos) |
+| orden | smallint | |
+
+### `vac_dosis` 🔄
+Dosis aplicadas (o copiadas del carnet físico). Sube al central y baja a los centros del **mismo municipio** (carnet compartido), sin `personal_id`.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros: quien la registró |
+| paciente_id | uuid | FK → pacientes |
+| personal_id | uuid | Nullable, **sin llave foránea** (el personal de otro centro no está en la base local) |
+| vacuna, dosis | varchar(20), tinyint | **Sin llave foránea** al esquema (catálogo de cada instalación) |
+| fecha | date | |
+| lote | varchar(30) | Nullable |
+| externa | boolean | Aplicada en otro lugar: no cuenta en el reporte |
+| deleted_at | timestamp | Anulación (solo el centro que la registró) |
+
+---
+
+## Módulo Referencias (`modulos/Referencias/`, prefijo `ref_`) — Etapa 13
+Solo viajan la hoja y su respuesta, cifradas con la clave de la red; nunca la historia clínica.
+
+### `ref_referencias` 🔄 🔒🌐
+Es del centro de origen; baja solo al centro de destino (con su paciente).
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros: origen |
+| paciente_id | uuid | FK → pacientes |
+| personal_id | uuid | Nullable, sin llave. No se sincroniza |
+| profesional | varchar(150) | Nombre y matrícula de quien refiere, para la hoja |
+| centro_destino_id | uuid | FK → centros, nullable (destino de la red) |
+| destino_externo | varchar(150) | Nullable (destino fuera de la red) |
+| servicio_destino | varchar(100) | Nullable |
+| prioridad | varchar(12) | `emergencia`, `urgente`, `programada` |
+| fecha | datetime | |
+| motivo, resumen, diagnostico, tratamiento | text 🔒🌐 | `motivo` obligatorio |
+| diagnostico_codigo | varchar(7) | CIE-10, nullable |
+| presion_sistolica, presion_diastolica, frecuencia_cardiaca, frecuencia_respiratoria, temperatura, saturacion, peso | | Nullable |
+| consentimiento | boolean | El paciente aceptó que la hoja viaje |
+| anulada_en | datetime | Nullable. Solo antes de que el destino la reciba |
+
+### `ref_contrarreferencias` 🔄 🔒🌐
+Es de quien la escribe (el destino, o el origen si el destino es externo); baja a los dos centros.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| referencia_id | uuid | FK → ref_referencias, único |
+| centro_id | uuid | FK → centros: quien la registra |
+| personal_id | uuid | Nullable, sin llave. No se sincroniza |
+| profesional | varchar(150) | Nullable |
+| recibida_en | datetime | Llegada del paciente al destino |
+| respondida_en | datetime | Nullable |
+| diagnostico_codigo | varchar(7) | Nullable |
+| diagnostico, resumen, indicaciones | text 🔒🌐 | Nullable |
+
+Auditoría: `ver` e `imprimir-referencia` al abrir o imprimir la hoja.
 
 ---
 

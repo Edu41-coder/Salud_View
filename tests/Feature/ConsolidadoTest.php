@@ -10,6 +10,7 @@ use App\Models\Paciente;
 use App\Models\User;
 use App\Support\Cifras\Consolidador;
 use App\Support\Cifras\PeriodoCifras;
+use App\Support\Reportes;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\RolesSeeder;
 use Database\Seeders\ServiciosSeeder;
@@ -44,10 +45,13 @@ class ConsolidadoTest extends TestCase
 
         $this->artisan('salud:cifras')->assertSuccessful();
 
-        // 4 reportes mensuales (producción, morbilidad, programas, farmacia) × 2 meses + vigilancia × 3 semanas.
-        $this->assertSame(11, Cifra::count());
+        // Cada reporte mensual × 2 meses + vigilancia × 3 semanas: con todos los módulos de
+        // phpunit.xml, 7 mensuales (producción, morbilidad, programas, farmacia, vacunas,
+        // odontología, referencias) = 17.
+        $esperadas = collect(app(Reportes::class)->consolidables())->sum(fn ($r) => $r['periodicidad'] === PeriodoCifras::SEMANA ? 3 : 2);
+        $this->assertSame($esperadas, Cifra::count());
         $ids = Cifra::orderBy('id')->pluck('id')->all();
-        $this->assertSame(11, DB::table('sync_outbox')->where('entidad', 'cifras')->distinct()->count('entidad_id'));
+        $this->assertSame($esperadas, DB::table('sync_outbox')->where('entidad', 'cifras')->distinct()->count('entidad_id'));
 
         $mes = PeriodoCifras::recientes(PeriodoCifras::MES, 1)[0];
         $produccion = Cifra::where(['reporte' => 'historia.produccion', 'periodo' => $mes])->sole();
@@ -91,7 +95,9 @@ class ConsolidadoTest extends TestCase
         $respuesta = $this->get(route('consolidado.show', ['reporte' => 'historia.produccion', 'periodo' => $mes, 'departamento' => 'SC']))
             ->assertOk()->assertSee('Municipio de La Paz')->assertSee('Centro Vecino')->assertSee('Centro Callado')->assertDontSee('Centro Lejano');
         $this->assertSame(2 * $propias, $respuesta->viewData('total')['totales']['total']);
-        $this->assertSame([$sinDatos->id], $respuesta->viewData('faltan')->pluck('id')->all());
+        $faltan = $respuesta->viewData('faltan')->pluck('id')->all();
+        $this->assertContains($sinDatos->id, $faltan);
+        $this->assertEmpty(array_intersect([$this->centro->id, $vecino->id, $lejano->id], $faltan));
 
         $this->get(route('consolidado.index'))->assertOk()->assertSee('Centro Callado')->assertSee('Sin datos');
         foreach (['historia.morbilidad', 'historia.vigilancia', 'farmacia.movimiento'] as $reporte) {

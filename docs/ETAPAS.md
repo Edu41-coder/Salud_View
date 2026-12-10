@@ -1,9 +1,9 @@
 # Etapas de desarrollo — Salud View
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** (Etapa 11) y la **Historia Clínica v2** con enfermería (Etapa 12).
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** (Etapa 11) la **Historia Clínica v2** con enfermería (Etapa 12) y la **Historia Clínica v3** (Etapa 13): tres módulos opcionales, Odontología, Vacunas y Referencias.
 Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las etapas 4 a 6 agregan los canales en línea, la 7 prepara el piloto, las 8 y 9 suman los módulos de historia clínica y farmacia, la 10 saca de ellos los reportes para el SNIS y la 11 los suma por municipio en el central.
 
-**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia), sus reportes para el SNIS, el consolidado municipal y la Historia Clínica v2 (preconsulta de enfermería, control prenatal y crecimiento) están hechos y probados (209 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final.
+**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia), sus reportes para el SNIS, el consolidado municipal la Historia Clínica v2 (preconsulta de enfermería, control prenatal y crecimiento) y los módulos de la Etapa 13 (Odontología, Vacunas y Referencias) están hechos y probados (229 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final.
 
 Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 
@@ -22,6 +22,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 10 | Reportes SNIS | Producción, morbilidad CIE-10, vigilancia semanal y movimiento de medicamentos, en pantalla y CSV | ✅ |
 | 11 | Consolidado municipal | El central suma las cifras de los centros por municipio; rol del responsable municipal | ✅ |
 | 12 | Historia Clínica v2 | Preconsulta de enfermería, control prenatal y crecimiento del niño con puntaje Z de la OMS; rol enfermería | ✅ |
+| 13 | Historia Clínica v3 | Tres módulos opcionales: odontograma con CPO-D/ceo-d, carnet de vacunas (PAI) compartido en la red y referencia y contrarreferencia entre centros | ✅ |
 
 ## Tablas que agrega cada etapa
 
@@ -42,6 +43,9 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 11 | Núcleo | `cifras`; `users.ambito_departamento` y `ambito_municipio`; rol `municipio` |
 | 12 | Núcleo | rol `enfermeria` (migración para instalaciones en uso) |
 | 12 | Historia Clínica | `hcl_preconsultas`, `hcl_embarazos`, `hcl_controles_prenatales`, `hcl_controles_crecimiento`, `hcl_oms_referencia` |
+| 13 | Odontología | `odo_atenciones`, `odo_hallazgos`, `odo_procedimientos` |
+| 13 | Vacunas | `vac_esquema`, `vac_dosis` |
+| 13 | Referencias | `ref_referencias`, `ref_contrarreferencias` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -453,10 +457,41 @@ Decisiones:
 
 Pendiente:
 
-- [ ] Odontograma; vacunas (con el PAI) y suplementos del menor de 5 años (hierro, vitamina A, chispitas).
+- [x] Odontograma y vacunas (PAI): Etapa 13. Falta: suplementos del menor de 5 años (hierro, vitamina A, chispitas).
 - [ ] Carnet perinatal (CLAP) completo, parto y puerperio; alertas de próxima cita del control.
-- [ ] Referencia y contrarreferencia entre centros.
+- [x] Referencia y contrarreferencia entre centros: Etapa 13.
 - [ ] Revisar con enfermería del piloto los campos y los indicadores del SNIS de los programas.
+
+---
+
+## Etapa 13 — Historia Clínica v3: odontología, vacunas y referencias ✅
+
+**Objetivo:** sumar tres prestaciones que piden los centros de primer nivel (odontología, el esquema del PAI y la referencia a un hospital) **sin agrandar la historia clínica**: cada una es un módulo propio que se activa o se quita en `SALUD_MODULOS` sin tocar los demás.
+
+**Resultado (2026-12-09):** 229 pruebas pasando (`OdontologiaTest`, `VacunasTest`, `ReferenciasTest` y las pantallas de la etapa en `PantallasTest`).
+
+Hecho:
+
+- **Tres módulos independientes** (`odontologia`, `vacunas`, `referencias`, tablas `odo_`, `vac_`, `ref_`). Ninguno importa clases de otro: entran al menú, a los reportes, al consolidado y a la ficha del paciente por los registros del núcleo (`MenuModulos`, `Reportes`, `AccionesPaciente`). La historia clínica muestra sus enlaces («Odontograma», «Carnet de vacunas», «Referir») solo si están activos. Para quitar uno basta sacarlo de `SALUD_MODULOS`; sus tablas quedan sin uso.
+- **Núcleo:** `App\Support\PersonalDeSalud` (personal activo del centro con rol médico o enfermería, usado por los Gates de los cuatro módulos clínicos), el cast `App\Casts\CifradoRed` (cifra con una clave derivada de `SALUD_RED_CLAVE`, la misma en toda la red, para los textos clínicos que viajan entre centros) y el **directorio de la red**: todos los centros bajan a todos los centros (antes, cada centro bajaba solo el suyo).
+- **Odontología** (`modulos/Odontologia`, no se sincroniza): atención con motivo y observaciones cifrados, **odontograma** FDI (32 permanentes y 20 temporales, cinco caras) dibujado en SVG con Alpine (caries, obturado, sellante por cara; ausente, extracción indicada, corona, endodoncia y fractura por pieza), procedimientos (examen, profilaxis, flúor, sellante, obturación, exodoncia, destartraje, endodoncia, urgencia) e **índices CPO-D y ceo-d** calculados al guardar. Cada atención empieza con el odontograma anterior; solo la corrige su autor el mismo día. Registra quien tiene profesión odontología; médicos y enfermería lo ven. Reporte «Odontología» (atenciones nuevas y repetidas por edad, procedimientos, CPO-D desde los 6 años y ceo-d en menores de 12, con la primera atención del año de cada paciente), consolidable.
+- **Vacunas** (`modulos/Vacunas`): esquema en `vac_esquema` (`salud:pai`; el que viene en `esquema-pai.csv` es **de referencia y hay que revisarlo con el PAI del SEDES**), dosis aplicadas con lote o registradas de otro lado («externa»), **carnet** con el estado de cada dosis (aplicada, toca, atrasada después de `SALUD_VACUNAS_DIAS_GRACIA` días, pendiente, fuera de edad, a demanda) y lista de **niños con dosis atrasadas** del centro. El **carnet se comparte**: las dosis bajan a los centros del mismo municipio, así el niño vacunado en otro centro llega con su carnet al día. Reporte de dosis aplicadas por vacuna y grupo de edad (sin las externas), consolidable.
+- **Referencias** (`modulos/Referencias`): hoja de referencia (destino de la red o externo, servicio, prioridad, motivo, resumen, diagnóstico CIE-10, tratamiento, signos y consentimiento) que **viaja por el central solo al centro de destino**; el destino registra la llegada y escribe la **contrarreferencia**, que vuelve al origen. Si el destino está fuera de la red, se imprime la hoja y el origen registra la respuesta en papel. Se anula solo antes de la llegada. Solo la ven el centro de origen y el de destino (ni un tercero ni el administrador). Reporte de enviadas (por prioridad y destino, recibidas, respondidas) y recibidas, consolidable.
+- Datos de demostración: odontólogo `dr.choque` con cuatro atenciones, carnet de dos niños (uno al día y otro atrasado) y el hospital HM-002 con referencias enviadas, recibidas y una externa respondida en papel.
+- Manuales de [odontología](manuales/ODONTOLOGIA.md), [vacunas](manuales/VACUNAS.md) y [referencias](manuales/REFERENCIAS.md); guía de instalación, modelo de datos, README y CLAUDE.md actualizados.
+
+Decisiones:
+
+- **Tres módulos y no una historia más grande:** un centro sin odontólogo no carga el odontograma, y uno que no refiere por el sistema no necesita la clave de la red.
+- **Lo que viaja es lo mínimo:** de la historia clínica no sale nada; viajan la hoja de referencia y su contrarreferencia (cifradas con la clave de la red, con el nombre del profesional como texto y sin su `personal_id`) y las dosis de vacuna del municipio.
+- **Cada centro es dueño de lo que escribe:** la referencia es del origen y la contrarreferencia de quien la escribe, así la sincronización sigue aceptando de un centro solo filas con su `centro_id`.
+- **El esquema del PAI no se inventa:** el archivo que viene es una referencia a revisar; el oficial se carga con `salud:pai`.
+
+Pendiente:
+
+- [ ] Revisar con el PAI del SEDES el esquema y con odontología del piloto los procedimientos y el reporte.
+- [ ] Suplementos del menor de 5 años (hierro, vitamina A, chispitas) y cadena de frío (existencias de vacunas).
+- [ ] Aviso al centro de destino cuando llega una referencia de emergencia (hoy la ve al sincronizar).
 
 ---
 
@@ -477,10 +512,13 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 | Farmacia (`far_`) | ✅ Primera versión | 9 |
 | Reportes SNIS (en cada módulo) | ✅ Primera versión | 10 |
 | Consolidado municipal (central) | ✅ Primera versión | 11 |
+| Odontología (`odo_`) | ✅ Primera versión (opcional) | 13 |
+| Vacunas (`vac_`) | ✅ Primera versión (opcional; carnet compartido en el municipio) | 13 |
+| Referencias (`ref_`) | ✅ Primera versión (opcional; necesita `SALUD_RED_CLAVE`) | 13 |
 
-Próximos pasos posibles (para elegir la Etapa 13):
+Próximos pasos posibles (para elegir la Etapa 14):
 
-- **Historia Clínica v3:** odontograma, vacunas (PAI), referencia y contrarreferencia entre centros.
+- **Historia Clínica v4:** carnet perinatal (CLAP), parto y puerperio, suplementos del menor de 5 años.
 - **Avisos por SMS o WhatsApp** (necesita elegir proveedor), reserva por promotor de salud e interfaz en quechua, aymara y guaraní.
 
 ## Decisiones tomadas
@@ -497,6 +535,8 @@ Próximos pasos posibles (para elegir la Etapa 13):
 | Farmacia | Sin precios ni cobros (SUS); entrega FEFO; kárdex de solo inserción (Etapa 9) |
 | Reportes | Solo cifras; cada módulo calcula los suyos y el núcleo los lista (Etapa 10) |
 | Consolidado | El centro calcula sus cifras y el central las suma; nunca viajan registros clínicos (Etapa 11) |
+| Módulos clínicos opcionales | Odontología, Vacunas y Referencias son módulos aparte que se quitan de `SALUD_MODULOS` sin tocar los demás (Etapa 13) |
+| Datos entre centros | Solo la hoja de referencia con su contrarreferencia (cifradas con la clave de la red) y el carnet de vacunas del municipio (Etapa 13) |
 | Roles | Un rol nuevo (p. ej. `farmacia`) se agrega al enum del núcleo y lo crea una migración en las instalaciones en uso |
 
 ## Decisiones pendientes

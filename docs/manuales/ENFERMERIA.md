@@ -4,6 +4,8 @@ Para las licenciadas, licenciados y auxiliares de enfermería del centro. Entra 
 
 Desde la historia clínica registras la **preconsulta**, el **control prenatal** y el **control de crecimiento** del menor de 5 años. Las consultas médicas las escriben y las leen solo los médicos: tú no las ves.
 
+Si el centro usa los módulos de **vacunas**, **odontología** o **referencias**, la historia del paciente muestra arriba los botones **Carnet de vacunas**, **Odontograma** y **Referir**. Ver los manuales de [vacunas](VACUNAS.md), [odontología](ODONTOLOGIA.md) y [referencias](REFERENCIAS.md).
+
 ## Preconsulta
 
 Antes de que el paciente pase al consultorio:
