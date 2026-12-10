@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\Departamento;
 use App\Enums\Rol;
 use App\Models\Centro;
 use App\Models\User;
@@ -19,8 +20,10 @@ class CrearUsuario extends Command
     protected $signature = 'salud:usuario
         {usuario : Nombre de usuario para ingresar (p. ej. director.cs045)}
         {--nombre= : Nombre completo de la persona}
-        {--rol=admin_centro : admin_centro, admin_central, admision, medico o pantalla}
-        {--centro= : Código del centro (por defecto, el de esta instalación)}';
+        {--rol=admin_centro : admin_centro, admin_central, admision, medico, pantalla, farmacia o municipio}
+        {--centro= : Código del centro (por defecto, el de esta instalación)}
+        {--departamento= : Solo para el rol municipio: LP, CB, SC…}
+        {--municipio= : Solo para el rol municipio: como figura en la ficha de los centros}';
 
     protected $description = 'Crea una cuenta (para la primera cuenta de una instalación nueva)';
 
@@ -33,8 +36,20 @@ class CrearUsuario extends Command
             return self::FAILURE;
         }
 
+        $ambito = ['ambito_departamento' => null, 'ambito_municipio' => null];
+        if ($rol === Rol::Municipio) {
+            $departamento = Departamento::tryFrom(strtoupper((string) $this->option('departamento')));
+            $municipio = trim((string) $this->option('municipio'));
+            if (! $departamento || $municipio === '') {
+                $this->error('El rol municipio necesita --departamento (p. ej. LP) y --municipio.');
+
+                return self::FAILURE;
+            }
+            $ambito = ['ambito_departamento' => $departamento->value, 'ambito_municipio' => $municipio];
+        }
+
         $centro = null;
-        if ($rol !== Rol::AdminCentral) {
+        if (! in_array($rol, Rol::sinCentro(), true)) {
             $codigo = $this->option('centro') ?: Salud::centro();
             $centro = $codigo ? Centro::where('codigo', strtoupper($codigo))->first() : null;
             if (! $centro) {
@@ -71,6 +86,7 @@ class CrearUsuario extends Command
             'name' => $nombre,
             'password' => $password,
             'centro_id' => $centro?->id,
+            ...$ambito,
             'activo' => true,
         ]);
         $cuenta->assignRole($rol->value);

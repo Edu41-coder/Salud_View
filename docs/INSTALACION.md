@@ -181,6 +181,14 @@ php artisan salud:usuario director.cs045 --nombre="Nombre del Director" --rol=ad
 
 Pide la contraseña dos veces (no se ve al escribir). Con esa cuenta el director crea las demás desde **Usuarios** (ventanilla, médicos, pantalla).
 
+**En el servidor central** (no en el centro), la cuenta del responsable municipal de salud la crea el administrador central desde **Usuarios**, o con:
+
+```bat
+php artisan salud:usuario salud.lapaz --nombre="Nombre" --rol=municipio --departamento=LP --municipio="La Paz"
+```
+
+El municipio se escribe igual que en la ficha de los centros. Para que el central muestre el **consolidado**, activa en su `.env` los mismos módulos que usan los centros (`SALUD_MODULOS=citas,historia,farmacia`).
+
 ### 3.9 Optimizar
 
 ```bat
@@ -193,7 +201,7 @@ php artisan optimize
 
 ## 4. Tareas programadas
 
-Salud View genera la agenda cada noche, pasa a la ventanilla los cupos en línea que nadie reservó, sincroniza cada 2 minutos y hace el respaldo a las 23:00. Para eso, Windows tiene que ejecutar un comando **cada minuto**.
+Salud View genera la agenda cada noche, pasa a la ventanilla los cupos en línea que nadie reservó, sincroniza cada 2 minutos, calcula a las 22:15 las cifras del consolidado municipal (solo números) y hace el respaldo a las 23:00. Para eso, Windows tiene que ejecutar un comando **cada minuto**.
 
 En una consola **como administrador**:
 

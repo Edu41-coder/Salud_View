@@ -13,6 +13,7 @@ use App\Models\Paciente;
 use App\Models\Personal;
 use App\Models\Servicio;
 use App\Models\User;
+use App\Support\Cifras\GeneradorCifras;
 use App\Support\Salud;
 use Illuminate\Database\Seeder;
 
@@ -52,6 +53,8 @@ class DemoSeeder extends Seeder
 
         // Cuentas administrativas.
         $this->cuenta('admin', 'Administración Central', Rol::AdminCentral, null);
+        $this->cuenta('municipio', 'Responsable Municipal de Salud', Rol::Municipio, null)
+            ->update(['ambito_departamento' => $centro->departamento->value, 'ambito_municipio' => $centro->municipio]);
         $this->cuenta('admin.centro', 'Dirección del Centro', Rol::AdminCentro, $centro);
         $this->cuenta('ventanilla', 'Ventanilla de Admisión', Rol::Admision, $centro);
         $this->cuenta('pantalla', 'Pantalla de Turnos', Rol::Pantalla, $centro);
@@ -88,9 +91,15 @@ class DemoSeeder extends Seeder
         // Datos de demostración de los módulos activos (registrados con la etiqueta salud.seeders-demo).
         $this->call(array_map(fn (object $s) => $s::class, iterator_to_array(app()->tagged('salud.seeders-demo'))));
 
+        // Cifras del consolidado municipal (Etapa 11), como las calcula el centro cada noche.
+        if (Salud::esLocal()) {
+            app(GeneradorCifras::class)->generar();
+        }
+
         $this->command?->info('Datos de demostración listos. Contraseña de todas las cuentas: '.self::CLAVE_DEMO);
         $this->command?->table(['Usuario', 'Rol'], [
             ['admin', 'Administrador central'],
+            ['municipio', 'Responsable municipal de salud (central)'],
             ['admin.centro', 'Administrador del centro '.$centro->codigo],
             ['ventanilla', 'Admisión'],
             ['pantalla', 'Pantalla de turnos'],

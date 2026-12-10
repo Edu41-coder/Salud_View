@@ -1,9 +1,9 @@
 # Etapas de desarrollo — Salud View
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10).
-Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las etapas 4 a 6 agregan los canales en línea, la 7 prepara el piloto las 8 y 9 suman los módulos de historia clínica y farmacia, y la 10 saca de ellos los reportes para el SNIS.
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10) y el **consolidado municipal** (Etapa 11).
+Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las etapas 4 a 6 agregan los canales en línea, la 7 prepara el piloto, las 8 y 9 suman los módulos de historia clínica y farmacia, la 10 saca de ellos los reportes para el SNIS y la 11 los suma por municipio en el central.
 
-**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia) y sus reportes para el SNIS están hechos y probados (192 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final. La Etapa 11 todavía no está definida: ver «Próximos pasos posibles».
+**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia), sus reportes para el SNIS y el consolidado municipal están hechos y probados (198 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final. La Etapa 12 todavía no está definida: ver «Próximos pasos posibles».
 
 Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 
@@ -20,6 +20,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 8 | Historia Clínica | Consulta con signos vitales, CIE-10 y receta, ligada a la cita atendida | ✅ |
 | 9 | Farmacia | Receta de la consulta entregada por lote (FEFO), con kárdex y alertas | ✅ |
 | 10 | Reportes SNIS | Producción, morbilidad CIE-10, vigilancia semanal y movimiento de medicamentos, en pantalla y CSV | ✅ |
+| 11 | Consolidado municipal | El central suma las cifras de los centros por municipio; rol del responsable municipal | ✅ |
 
 ## Tablas que agrega cada etapa
 
@@ -37,6 +38,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 9 | Núcleo | rol `farmacia` (migración para instalaciones en uso) |
 | 9 | Farmacia | `far_medicamentos`, `far_lotes`, `far_movimientos`, `far_recetas`, `far_receta_items`, `far_dispensaciones` |
 | 10 | — | Ninguna: los reportes salen de las tablas que ya existen |
+| 11 | Núcleo | `cifras`; `users.ambito_departamento` y `ambito_municipio`; rol `municipio` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -350,7 +352,7 @@ Decisiones:
 
 Pendiente:
 
-- [ ] Consolidado de existencias y consumo en el central para el municipio (sincronizar lotes y movimientos, sin pacientes).
+- [x] Consolidado de existencias y consumo en el central para el municipio (Etapa 11: viajan cifras, no lotes ni movimientos).
 - [ ] Pedido a la CEASS a partir del consumo promedio y el stock mínimo.
 - [ ] Que el médico elija del catálogo de farmacia al recetar (con existencias a la vista), sin acoplar los módulos.
 - [ ] Revisar con el responsable de farmacia del piloto el formato oficial de la LINAME y del informe de movimiento de medicamentos.
@@ -387,7 +389,38 @@ Pendiente:
 - [ ] Revisar con el estadístico de la red del piloto los grupos de edad, la lista de eventos de vigilancia y el formato de los formularios vigentes del SNIS (301, 302) y del informe de movimiento de medicamentos.
 - [ ] Imprimir los reportes en el formato del formulario oficial (hoy: pantalla y CSV).
 - [ ] Prestaciones del SUS y de los programas (control prenatal, vacunas, crecimiento) cuando la historia clínica los registre.
-- [ ] Reportes consolidados de varios centros en el central (requiere sincronizar cifras, ver próximos pasos).
+- [x] Reportes consolidados de varios centros en el central (Etapa 11).
+
+---
+
+## Etapa 11 — Consolidado municipal ✅
+
+**Objetivo:** que el municipio que paga varios centros vea en un solo lugar cuánto atienden, de qué se enferma su población y cómo están los medicamentos, sin recibir ningún dato de pacientes.
+
+**Resultado (2026-12-09):** 198 pruebas pasando (`ConsolidadoTest`, y en `DosInstanciasTest` las cifras viajan por la API real y se reemplazan sin duplicar).
+
+Hecho:
+
+- **Cifras en cada centro:** tabla `cifras` (centro, reporte, periodo, conteos en JSON). `salud:cifras` (cada noche a las 22:15, antes de la sincronización completa) recalcula los 2 últimos meses y las 3 últimas semanas epidemiológicas, porque las consultas y las entregas se cierran días después. Ids UUID v5 de centro, reporte y periodo: recalcular reemplaza, no duplica. Suben al central como una tabla más (orden 90).
+- **Reportes consolidables:** `Reportes::registrarConsolidado()` con un generador de cifras **sumables** (mapas por clave) y la vista del módulo. Historia Clínica aporta producción, morbilidad (diagnóstico principal) y vigilancia semanal; Farmacia, el movimiento de medicamentos. Sin nombres de profesionales.
+- **Consolidado en el central** (`/consolidado`, solo en el central): suma por municipio o departamento, detalle **por centro** (producción, primeras causas, casos de vigilancia por centro, saldo y meses de existencia de cada medicamento en cada centro, para redistribuir) y **completitud**: qué centro mandó qué y cuándo, con aviso de los que faltan.
+- **Rol `municipio`** (responsable municipal de salud): cuenta del central sin centro, con su departamento y municipio; ve solo esos centros, aunque pida otros. La crea el administrador central desde Usuarios o con `salud:usuario --rol=municipio --departamento=LP --municipio="La Paz"`. El administrador central ve todo y filtra por departamento y municipio.
+- [Manual del responsable municipal](manuales/MUNICIPIO.md); guía de instalación, modelo de datos, manuales y CLAUDE.md actualizados. Cuenta de demostración `municipio`.
+
+Decisiones:
+
+- **Viajan cifras, no registros.** La historia clínica sigue sin salir del centro; al central llegan solo conteos agregados. Es lo mismo que el centro ya entrega al SNIS, pero sin transcribir.
+- **El centro calcula, el central suma.** El central no necesita los datos de origen y cada centro sigue siendo dueño de sus números; el formato es genérico para que cualquier módulo futuro sume sus reportes sin tocar la sincronización.
+- **Por municipio, como figura en la ficha del centro.** No hay catálogo oficial de municipios todavía: el ámbito compara el texto de `centros.municipio`.
+- **Sin CSV del consolidado en esta versión:** cada centro ya exporta el suyo.
+
+Pendiente:
+
+- [ ] Exportar el consolidado a Excel e imprimirlo.
+- [ ] Catálogo oficial de municipios (códigos INE) en lugar del texto libre.
+- [ ] Indicadores de Citas en el consolidado (espera, inasistencias), que hoy el central calcula por centro con las citas sincronizadas.
+- [ ] Ocultar o agrupar cifras muy pequeñas en reportes que se publiquen (riesgo de identificar a alguien en un centro pequeño).
+- [ ] Revisar con el municipio del piloto qué indicadores le sirven para decidir (y cuáles pide su POA).
 
 ---
 
@@ -407,10 +440,10 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 | Historia Clínica (`hcl_`) | ✅ Primera versión | 8 |
 | Farmacia (`far_`) | ✅ Primera versión | 9 |
 | Reportes SNIS (en cada módulo) | ✅ Primera versión | 10 |
+| Consolidado municipal (central) | ✅ Primera versión | 11 |
 
-Próximos pasos posibles (para elegir la Etapa 11):
+Próximos pasos posibles (para elegir la Etapa 12):
 
-- **Consolidado municipal en el central:** existencias y consumo de farmacia y cifras de atención de todos los centros (sincronizando solo cifras, sin pacientes), con los reportes de la Etapa 10 sumados por municipio.
 - **Historia Clínica v2:** preconsulta de enfermería, control prenatal, crecimiento del niño, odontograma; referencia y contrarreferencia entre centros.
 - **Avisos por SMS o WhatsApp** (necesita elegir proveedor), reserva por promotor de salud e interfaz en quechua, aymara y guaraní.
 
@@ -427,6 +460,7 @@ Próximos pasos posibles (para elegir la Etapa 11):
 | Historia clínica | Queda en el centro, cifrada con `APP_KEY`; no se sincroniza con el central (Etapa 8) |
 | Farmacia | Sin precios ni cobros (SUS); entrega FEFO; kárdex de solo inserción (Etapa 9) |
 | Reportes | Solo cifras; cada módulo calcula los suyos y el núcleo los lista (Etapa 10) |
+| Consolidado | El centro calcula sus cifras y el central las suma; nunca viajan registros clínicos (Etapa 11) |
 | Roles | Un rol nuevo (p. ej. `farmacia`) se agrega al enum del núcleo y lo crea una migración en las instalaciones en uso |
 
 ## Decisiones pendientes

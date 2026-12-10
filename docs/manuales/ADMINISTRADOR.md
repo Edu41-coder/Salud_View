@@ -46,6 +46,8 @@ El menú **Reportes** reúne los informes de los módulos activos, cada uno con 
 - **Consulta externa:** producción (nuevas y repetidas por edad y sexo), morbilidad CIE-10 y vigilancia epidemiológica semanal. Ver el [manual de la historia clínica](HISTORIA_CLINICA.md#reportes-para-el-snis). El administrador ve estos reportes, pero no la historia clínica.
 - **Farmacia:** movimiento mensual de medicamentos. Ver el [manual de farmacia](FARMACIA.md#movimiento-mensual).
 
+Cada noche el centro calcula las cifras de estos reportes (solo números) y las manda al central con la sincronización, para el **consolidado municipal** que ve el responsable municipal de salud.
+
 Los eventos de vigilancia y sus códigos CIE-10 se ajustan en `modulos/HistoriaClinica/config/historia.php` (tarea del técnico) si el SNIS del departamento usa otra lista.
 
 ## Farmacia

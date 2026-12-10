@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Enums\Rol;
 use App\Models\Centro;
 use App\Models\CentroServicio;
+use App\Models\Cifra;
 use App\Models\Consultorio;
 use App\Models\Paciente;
 use App\Models\Personal;
@@ -44,6 +45,13 @@ class SyncServiceProvider extends ServiceProvider
         // Las cuentas de usuario son de cada servidor: su id no viaja.
         $registro->registrar(EntidadSync::para(Personal::class)->orden(20)->sube()->excluir(['user_id']));
         $registro->registrar(EntidadSync::para(Paciente::class)->orden(30)->sube()->compartida());
+        // Cifras de los reportes (solo números) para el consolidado municipal (Etapa 11).
+        $registro->registrar(EntidadSync::para(Cifra::class)->orden(90)->sube());
+
+        // Consolidado: el administrador central (todos los centros) o el responsable
+        // municipal (los de su municipio). Solo en el central, que es donde llegan las cifras.
+        Gate::define('consolidado.ver', fn (User $user) => Salud::esCentral() && ($user->tieneRol(Rol::AdminCentral)
+            || ($user->tieneRol(Rol::Municipio) && filled($user->ambito_departamento) && filled($user->ambito_municipio))));
 
         // Panel de sincronización: el administrador del centro (local) o el central.
         Gate::define('verSincronizacion', fn (User $user) => Salud::esLocal()
@@ -51,7 +59,11 @@ class SyncServiceProvider extends ServiceProvider
             : $user->tieneRol(Rol::AdminCentral));
 
         // En el centro: sincronizar cada 2 minutos y una vez completa por la noche.
+        // Antes, calcular las cifras del consolidado (aunque no haya sincronización: quedan listas).
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            if (Salud::esLocal()) {
+                $schedule->command('salud:cifras')->dailyAt('22:15')->withoutOverlapping();
+            }
             if (Salud::esLocal() && app(ClienteSync::class)->configurado()) {
                 $schedule->command('salud:sync')->everyTwoMinutes()->withoutOverlapping();
                 $schedule->command('salud:sync --completo')->dailyAt('22:30')->withoutOverlapping();

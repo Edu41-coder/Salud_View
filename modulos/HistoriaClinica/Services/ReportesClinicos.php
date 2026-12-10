@@ -120,6 +120,38 @@ class ReportesClinicos
     }
 
     /**
+     * Cifras sumables entre centros para el consolidado municipal (Etapa 11): los mismos
+     * reportes, con las listas convertidas en mapas por clave. Sin nombres de profesionales.
+     *
+     * @return array<string, mixed>
+     */
+    public function cifrasProduccion(string $centroId, Periodo $periodo): array
+    {
+        $datos = $this->produccion($centroId, $periodo);
+
+        return [
+            'nuevas' => $datos['nuevas'],
+            'repetidas' => $datos['repetidas'],
+            'totales' => $datos['totales'],
+            'servicios' => collect($datos['servicios'])->mapWithKeys(fn (array $s) => [$s['nombre'] => ['nuevas' => $s['nuevas'], 'repetidas' => $s['repetidas']]])->all(),
+        ];
+    }
+
+    /** @return array{causas: array<string, array<string, mixed>>} */
+    public function cifrasMorbilidad(string $centroId, Periodo $periodo): array
+    {
+        return ['causas' => collect($this->morbilidad($centroId, $periodo))->keyBy('codigo')->map(fn (array $c) => array_diff_key($c, ['codigo' => true]))->all()];
+    }
+
+    /** @return array{eventos: array<string, array<string, mixed>>} */
+    public function cifrasVigilancia(string $centroId, Periodo $periodo): array
+    {
+        $semana = SemanaEpidemiologica::deFecha($periodo->desde);
+
+        return ['eventos' => collect($this->vigilancia($centroId, $semana))->keyBy('evento')->map(fn (array $e) => array_diff_key($e, ['evento' => true]))->all()];
+    }
+
+    /**
      * ¿El código CIE-10 entra en alguno de los patrones? «A00-A09» compara la categoría
      * de tres caracteres; «B57» o «U07.1» toman el código y sus subcategorías.
      *

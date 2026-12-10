@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\Departamento;
 use App\Enums\Rol;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
@@ -16,6 +17,7 @@ class UsuarioRequest extends FormRequest
         $this->merge([
             'usuario' => strtolower(trim((string) $this->usuario)),
             'email' => trim((string) $this->email) ?: null,
+            'ambito_municipio' => trim((string) $this->ambito_municipio) ?: null,
             'roles' => array_values(array_filter((array) $this->roles)),
         ]);
 
@@ -47,6 +49,8 @@ class UsuarioRequest extends FormRequest
                 Rule::exists('personal', 'id')->where('centro_id', $this->centro_id)->whereNull('deleted_at'),
                 Rule::unique('personal', 'id')->where(fn ($q) => $q->whereNotNull('user_id')->where('user_id', '!=', $cuenta?->id ?? 0)),
             ],
+            'ambito_departamento' => ['nullable', Rule::enum(Departamento::class)],
+            'ambito_municipio' => ['nullable', 'string', 'max:80'],
             'activo' => ['boolean'],
         ];
     }
@@ -54,14 +58,25 @@ class UsuarioRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator) {
-            $soloCentral = $this->input('roles') === [Rol::AdminCentral->value];
+            $roles = (array) $this->input('roles');
+            $sinCentro = array_map(fn (Rol $r) => $r->value, Rol::sinCentro());
+            $esSinCentro = count($roles) === 1 && in_array($roles[0], $sinCentro, true);
 
-            if (! $soloCentral && blank($this->centro_id)) {
+            if (! $esSinCentro && blank($this->centro_id)) {
                 $validator->errors()->add('centro_id', 'Indica el centro al que pertenece la cuenta.');
             }
 
-            if (in_array(Rol::AdminCentral->value, (array) $this->input('roles'), true) && ! $soloCentral) {
-                $validator->errors()->add('roles', 'El administrador central no se combina con roles de un centro.');
+            if (array_intersect($roles, $sinCentro) && ! $esSinCentro) {
+                $validator->errors()->add('roles', 'El administrador central y el responsable municipal no se combinan con otros roles.');
+            }
+
+            if ($roles === [Rol::Municipio->value]) {
+                if (blank($this->ambito_departamento)) {
+                    $validator->errors()->add('ambito_departamento', 'Indica el departamento del responsable municipal.');
+                }
+                if (blank($this->ambito_municipio)) {
+                    $validator->errors()->add('ambito_municipio', 'Indica el municipio del responsable municipal.');
+                }
             }
         }];
     }

@@ -149,12 +149,14 @@ Tabla de Laravel (id numérico), ampliada con:
 |---|---|---|
 | usuario | varchar(50) | Único. Se ingresa con él (no todo el personal tiene email) |
 | email | varchar | Nullable, único |
-| centro_id | uuid | FK → centros. Nulo solo para `admin_central` |
+| centro_id | uuid | FK → centros. Nulo para `admin_central` y `municipio` |
+| ambito_departamento | char(2) | Solo `municipio` (Etapa 11): departamento de su ámbito |
+| ambito_municipio | varchar(80) | Solo `municipio`: municipio de su ámbito, como en `centros.municipio` |
 | activo | boolean | Una cuenta inactiva no puede ingresar y se cierra su sesión |
 
 ### Roles y permisos — Etapa 1
 Tablas de `spatie/laravel-permission` 8.x (MIT), sin equipos (`teams`): `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`.
-Roles: `admin_central`, `admin_centro`, `admision`, `medico`, `pantalla`.
+Roles: `admin_central`, `admin_centro`, `admision`, `medico`, `pantalla`, `farmacia` (Etapa 9) y `municipio` (Etapa 11, solo en el central).
 
 ### `auditoria` — Etapa 1
 Quién vio o cambió qué. Indispensable para la futura Historia Clínica.
@@ -180,7 +182,22 @@ Quién vio o cambió qué. Indispensable para la futura Historia Clínica.
 | `sync_conflictos` | Cambios concurrentes o duplicados: `entidad`, `entidad_id`, `motivo` (`concurrente`/`duplicado`), `campos` (json, solo nombres), `ganador`, `emisor`, `revisado_en`, `revisado_por` → `users` |
 | `personal_access_tokens` | Sanctum: un token por centro (`tokenable` = `centros`, con `uuidMorphs`), solo en el central |
 
-Qué se sincroniza (registro `RegistroSync`, orden de subida entre paréntesis): bajan del central `centros`, `servicios` (10) y `cit_feriados` (15); suben del local `centro_servicio`, `consultorios`, `personal` (20, sin `user_id`), `pacientes` (30, compartidos), `cit_horarios`, `cit_bloqueos` (40), `cit_citas` (60, sin `creada_por`, con su cupo como adjunto) y `cit_turnos` (70). Las citas del centro también bajan. `cit_cupos`, `cit_qr_usados` y `cit_claves_qr` no se sincronizan como tablas.
+Qué se sincroniza (registro `RegistroSync`, orden de subida entre paréntesis): bajan del central `centros`, `servicios` (10) y `cit_feriados` (15); suben del local `centro_servicio`, `consultorios`, `personal` (20, sin `user_id`), `pacientes` (30, compartidos), `cit_horarios`, `cit_bloqueos` (40), `cit_citas` (60, sin `creada_por`, con su cupo como adjunto) `cit_turnos` (70) y `cifras` (90, Etapa 11). Las citas del centro también bajan. `cit_cupos`, `cit_qr_usados` y `cit_claves_qr` no se sincronizan como tablas.
+
+### `cifras` 🔄 — Etapa 11
+Cifras de los reportes de cada centro para el consolidado municipal. Las calcula el centro (`salud:cifras`, cada noche) y suben al central. **Solo números**: nunca pacientes, nombres ni textos clínicos.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK. UUID v5 de centro, reporte y periodo: recalcular nunca duplica |
+| centro_id | uuid | FK → centros |
+| reporte | varchar(60) | `historia.produccion`, `historia.morbilidad`, `historia.vigilancia`, `farmacia.movimiento` |
+| periodo | varchar(10) | `2026-11` (mes) o `2026-S48` (semana epidemiológica) |
+| datos | json | Conteos sumables entre centros (mapas por clave, números en las hojas) |
+| generado_en | datetime | Último cálculo |
+| origen, sincronizado_en | | Sincronización |
+
+Único: (`centro_id`, `reporte`, `periodo`). Sube del local (orden 90); no baja.
 
 ### Tablas internas de Laravel — Etapa 0
 `users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations`. La Etapa 5 agrega `personal_access_tokens` (Sanctum, ver arriba).
@@ -462,4 +479,4 @@ Auditoría: catálogo y cambios de estado de las recetas (nombres de campos) y `
 
 ## Módulos futuros
 
-Por definir (reportes SNIS, notificaciones, interfaz en idiomas originarios). Ver `docs/ETAPAS.md`.
+Ver «Próximos pasos posibles» en `docs/ETAPAS.md`.

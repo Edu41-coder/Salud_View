@@ -7,8 +7,10 @@ use App\Events\CitaAtendida;
 use App\Models\Paciente;
 use App\Models\User;
 use App\Support\AccionesPaciente;
+use App\Support\Cifras\PeriodoCifras;
 use App\Support\Diagnostico;
 use App\Support\MenuModulos;
+use App\Support\Periodo;
 use App\Support\Reportes;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -22,6 +24,7 @@ use Modulos\HistoriaClinica\Listeners\RegistrarAtencion;
 use Modulos\HistoriaClinica\Models\Cie10;
 use Modulos\HistoriaClinica\Models\Consulta;
 use Modulos\HistoriaClinica\Policies\ConsultaPolicy;
+use Modulos\HistoriaClinica\Services\ReportesClinicos;
 
 /**
  * Módulo Historia Clínica: consultas con signos vitales, diagnósticos CIE-10 y receta.
@@ -70,6 +73,14 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
         $reportes->registrar('historia.produccion', 'Consulta externa', 'Producción de consulta externa', 'Consultas nuevas y repetidas por grupo de edad y sexo, por servicio y por profesional.', 'historia.reportes.produccion', 'historia.reportes');
         $reportes->registrar('historia.morbilidad', 'Consulta externa', 'Morbilidad (CIE-10)', 'Diagnósticos más frecuentes por grupo de edad y sexo.', 'historia.reportes.morbilidad', 'historia.reportes');
         $reportes->registrar('historia.vigilancia', 'Consulta externa', 'Vigilancia epidemiológica semanal', 'Casos de EDA, IRA, neumonía, dengue y otros eventos por semana epidemiológica.', 'historia.reportes.vigilancia', 'historia.reportes');
+
+        // Consolidado municipal (Etapa 11): cifras que suben al central y se suman por municipio.
+        $reportes->registrarConsolidado('historia.produccion', 'Consulta externa', 'Producción de consulta externa', 'Consultas nuevas y repetidas por grupo de edad y sexo, por centro y por servicio.',
+            PeriodoCifras::MES, fn (string $centro, Periodo $p) => app(ReportesClinicos::class)->cifrasProduccion($centro, $p), 'historia::consolidado.produccion');
+        $reportes->registrarConsolidado('historia.morbilidad', 'Consulta externa', 'Morbilidad (CIE-10)', 'Diagnósticos principales más frecuentes por grupo de edad, y por centro.',
+            PeriodoCifras::MES, fn (string $centro, Periodo $p) => app(ReportesClinicos::class)->cifrasMorbilidad($centro, $p), 'historia::consolidado.morbilidad');
+        $reportes->registrarConsolidado('historia.vigilancia', 'Consulta externa', 'Vigilancia epidemiológica semanal', 'Casos por evento y grupo de edad, y en qué centros aparecen.',
+            PeriodoCifras::SEMANA, fn (string $centro, Periodo $p) => app(ReportesClinicos::class)->cifrasVigilancia($centro, $p), 'historia::consolidado.vigilancia');
 
         // Enlace «Historia clínica» en el consultorio y en la ficha del paciente.
         $acciones->registrar(fn (Paciente $paciente, User $usuario) => Gate::forUser($usuario)->allows('historia.acceder')

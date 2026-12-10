@@ -37,7 +37,22 @@
 
         @if ($centros !== [])
             <x-seleccion nombre="centro_id" etiqueta="Centro" :opciones="$centros" :valor="$cuenta->centro_id"
-                         vacio="Ninguno (solo administrador central)" />
+                         vacio="Ninguno (administrador central o responsable municipal)" />
+
+            <fieldset class="rounded-md border border-slate-200 p-4">
+                <legend class="px-1 text-sm font-medium text-slate-700">Ámbito del responsable municipal</legend>
+                <p class="mb-3 text-xs text-slate-500">Solo para el rol «Responsable municipal de salud»: verá las cifras consolidadas de los centros de ese municipio.</p>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-seleccion nombre="ambito_departamento" etiqueta="Departamento" :opciones="$departamentos" :valor="$cuenta->ambito_departamento" vacio="—" />
+                    <x-campo nombre="ambito_municipio" etiqueta="Municipio" :valor="$cuenta->ambito_municipio" list="municipios-centros"
+                             ayuda="Escríbelo igual que en la ficha de los centros." />
+                </div>
+                <datalist id="municipios-centros">
+                    @foreach ($municipios as $municipio)
+                        <option value="{{ $municipio }}">
+                    @endforeach
+                </datalist>
+            </fieldset>
         @endif
 
         @if ($profesionales !== [] || $editando)

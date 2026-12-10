@@ -73,6 +73,11 @@
                 @if (app(Reportes::class)->para(auth()->user()))
                     <a href="{{ route('reportes.index') }}" class="{{ $enlace('reportes.*') }}">Reportes</a>
                 @endif
+                @if (Salud::esCentral())
+                    @can('consolidado.ver')
+                        <a href="{{ route('consolidado.index') }}" class="{{ $enlace('consolidado.*') }}">Consolidado</a>
+                    @endcan
+                @endif
                 @can('verSincronizacion')
                     <a href="{{ route('sincronizacion.index') }}" class="{{ $enlace('sincronizacion.*') }}">Sincronización</a>
                 @endcan

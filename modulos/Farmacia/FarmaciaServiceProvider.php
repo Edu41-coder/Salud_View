@@ -5,8 +5,10 @@ namespace Modulos\Farmacia;
 use App\Enums\Rol;
 use App\Events\RecetaEmitida;
 use App\Models\User;
+use App\Support\Cifras\PeriodoCifras;
 use App\Support\Diagnostico;
 use App\Support\MenuModulos;
+use App\Support\Periodo;
 use App\Support\Reportes;
 use App\Support\Salud;
 use Illuminate\Support\Facades\Event;
@@ -19,6 +21,7 @@ use Modulos\Farmacia\database\seeders\FarmaciaDemoSeeder;
 use Modulos\Farmacia\database\seeders\MedicamentosSeeder;
 use Modulos\Farmacia\Listeners\RecibirReceta;
 use Modulos\Farmacia\Models\Lote;
+use Modulos\Farmacia\Services\ReporteMovimiento;
 
 /**
  * Módulo Farmacia: catálogo de medicamentos, existencias por lote y vencimiento, kárdex y
@@ -57,6 +60,10 @@ class FarmaciaServiceProvider extends ServiceProvider
         $menu->registrar('farmacia', 'Farmacia', 'Recetas por entregar, existencias por lote y vencimiento, ingresos y kárdex.', 'farmacia.inicio', 'farmacia.operar');
 
         $reportes->registrar('farmacia.movimiento', 'Farmacia', 'Movimiento de medicamentos', 'Saldo inicial, ingresos, entregas, bajas y saldo final por medicamento, con consumo promedio y demanda insatisfecha.', 'farmacia.reporte', 'farmacia.operar');
+
+        // Consolidado municipal (Etapa 11): existencias y consumo de todos los centros.
+        $reportes->registrarConsolidado('farmacia.movimiento', 'Farmacia', 'Movimiento de medicamentos', 'Existencias, consumo y meses de existencia por medicamento y por centro; demanda insatisfecha.',
+            PeriodoCifras::MES, fn (string $centro, Periodo $p) => app(ReporteMovimiento::class)->cifras($centro, $p), 'farmacia::consolidado');
 
         // Revisión de la instalación: lotes vencidos que siguen en el inventario.
         $this->callAfterResolving(Diagnostico::class, fn (Diagnostico $diagnostico) => $diagnostico->registrar(function () {

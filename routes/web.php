@@ -4,12 +4,14 @@ use App\Http\Controllers\Admin\CentroController;
 use App\Http\Controllers\Admin\ServicioController;
 use App\Http\Controllers\Auth\SesionController;
 use App\Http\Controllers\CentroServicioController;
+use App\Http\Controllers\ConsolidadoController;
 use App\Http\Controllers\ConsultorioController;
 use App\Http\Controllers\PacienteController;
 use App\Http\Controllers\PersonalController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\SincronizacionController;
 use App\Http\Controllers\UsuarioController;
+use App\Http\Middleware\SoloCentral;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -47,6 +49,12 @@ Route::middleware('auth')->group(function () {
 
     // Reportes que aportan los módulos activos.
     Route::get('reportes', ReporteController::class)->name('reportes.index');
+
+    // Consolidado municipal (Etapa 11): solo en el central, donde llegan las cifras de los centros.
+    Route::middleware(SoloCentral::class)->prefix('consolidado')->name('consolidado.')->group(function () {
+        Route::get('/', [ConsolidadoController::class, 'index'])->name('index');
+        Route::get('{reporte}', [ConsolidadoController::class, 'show'])->where('reporte', '[a-z]+\.[a-z]+')->name('show');
+    });
 
     // Sincronización con el central.
     Route::get('sincronizacion', [SincronizacionController::class, 'index'])->name('sincronizacion.index');

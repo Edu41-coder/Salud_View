@@ -220,6 +220,24 @@ class DosInstanciasTest extends TestCase
         $this->assertSame(0, Cita::whereNull('sincronizado_en')->count());
     }
 
+    public function test_las_cifras_del_centro_llegan_al_central_y_se_actualizan(): void
+    {
+        // Etapa 11: el centro calcula las cifras de sus reportes; suben como una tabla más.
+        $this->darFicha();
+        $this->artisan('salud:cifras')->assertSuccessful();
+        $this->assertGreaterThan(0, DB::table('cifras')->count());
+
+        $this->assertTrue($this->sincronizar()['subida']['exito']);
+        $this->assertEquals($this->filas('cifras'), $this->filas('cifras', true));
+
+        // Al recalcular (la noche siguiente) se reemplazan, sin duplicar.
+        $this->pasaElTiempo();
+        $this->artisan('salud:cifras')->assertSuccessful();
+        $this->assertTrue($this->sincronizar()['subida']['exito']);
+        $this->assertEquals($this->filas('cifras'), $this->filas('cifras', true));
+        $this->assertSame(DB::table('cifras')->count(), $this->enCentral(fn () => DB::table('cifras')->count()));
+    }
+
     public function test_las_citas_en_linea_bajan_al_centro_y_su_uso_vuelve_al_central(): void
     {
         $this->sincronizar(); // configuración inicial del centro

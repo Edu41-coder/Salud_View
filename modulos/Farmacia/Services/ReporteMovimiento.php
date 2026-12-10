@@ -34,6 +34,39 @@ class ReporteMovimiento
         ];
     }
 
+    /**
+     * Cifras sumables entre centros para el consolidado municipal (Etapa 11): los
+     * medicamentos por código LINAME (o por nombre, si no lo tienen), sin el CPM ni los
+     * meses de existencia, que se recalculan después de sumar.
+     *
+     * @return array<string, mixed>
+     */
+    public function cifras(string $centroId, Periodo $periodo): array
+    {
+        $datos = $this->calcular($centroId, $periodo);
+
+        return [
+            'medicamentos' => collect($datos['medicamentos'])
+                ->mapWithKeys(fn (array $m) => [($m['codigo'] ?: $m['medicamento']) => array_diff_key($m, ['cpm' => true, 'meses_existencia' => true])])
+                ->all(),
+            'recetas' => $datos['recetas'],
+            'insatisfecha' => collect($datos['insatisfecha'])->mapWithKeys(fn (array $i) => [$i['medicamento'] => array_diff_key($i, ['medicamento' => true])])->all(),
+        ];
+    }
+
+    /**
+     * Consumo promedio mensual y meses de existencia de una fila con entregas y saldo final.
+     *
+     * @param  array{entregas: int, final: int}  $fila
+     * @return array{cpm: float, meses_existencia: ?float}
+     */
+    public static function indicadores(array $fila, int $dias): array
+    {
+        $cpm = round($fila['entregas'] / max(1.0, $dias / self::DIAS_MES), 1);
+
+        return ['cpm' => $cpm, 'meses_existencia' => $cpm > 0 ? round($fila['final'] / $cpm, 1) : null];
+    }
+
     /** @return list<array<string, mixed>> */
     private function movimientos(string $centroId, Periodo $periodo): array
     {
@@ -53,14 +86,11 @@ class ReporteMovimiento
             ->get()
             ->keyBy('medicamento_id');
 
-        $meses = max(1.0, $periodo->dias() / self::DIAS_MES);
-
         return Medicamento::whereIn('id', $sumas->keys())->get()
-            ->map(function (Medicamento $m) use ($sumas, $meses) {
+            ->map(function (Medicamento $m) use ($sumas, $periodo) {
                 $s = $sumas[$m->id];
                 $entregas = -(int) $s->dispensacion;
                 $final = (int) $s->inicial + (int) $s->ingreso + (int) $s->dispensacion + (int) $s->ajuste + (int) $s->baja;
-                $cpm = round($entregas / $meses, 1);
 
                 return [
                     'codigo' => $m->codigo_liname,
@@ -72,8 +102,7 @@ class ReporteMovimiento
                     'ajustes' => (int) $s->ajuste,
                     'bajas' => -(int) $s->baja,
                     'final' => $final,
-                    'cpm' => $cpm,
-                    'meses_existencia' => $cpm > 0 ? round($final / $cpm, 1) : null,
+                    ...self::indicadores(['entregas' => $entregas, 'final' => $final], $periodo->dias()),
                 ];
             })
             ->reject(fn (array $f) => $f['inicial'] === 0 && $f['final'] === 0 && $f['ingresos'] === 0 && $f['entregas'] === 0 && $f['bajas'] === 0)

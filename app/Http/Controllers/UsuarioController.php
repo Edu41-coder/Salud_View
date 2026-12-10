@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Departamento;
 use App\Enums\Rol;
 use App\Http\Requests\UsuarioRequest;
 use App\Models\Centro;
@@ -80,11 +81,17 @@ class UsuarioController extends Controller
     private function datosCuenta(UsuarioRequest $request): array
     {
         $datos = $request->safe()->only(['name', 'usuario', 'email', 'centro_id', 'activo']);
+        $roles = $request->input('roles');
 
-        // El administrador central no pertenece a ningún centro.
-        if ($request->input('roles') === [Rol::AdminCentral->value]) {
+        // El administrador central y el responsable municipal no pertenecen a ningún centro.
+        if (count($roles) === 1 && in_array(Rol::tryFrom($roles[0]), Rol::sinCentro(), true)) {
             $datos['centro_id'] = null;
         }
+
+        // Solo el responsable municipal tiene un ámbito (su municipio).
+        $municipal = $roles === [Rol::Municipio->value];
+        $datos['ambito_departamento'] = $municipal ? $request->validated('ambito_departamento') : null;
+        $datos['ambito_municipio'] = $municipal ? $request->validated('ambito_municipio') : null;
 
         if ($request->filled('password')) {
             $datos['password'] = $request->validated('password');
@@ -111,6 +118,8 @@ class UsuarioController extends Controller
 
         return [
             'roles' => collect($roles)->mapWithKeys(fn (Rol $r) => [$r->value => $r->etiqueta()])->all(),
+            'departamentos' => Departamento::opciones(),
+            'municipios' => $actor->esAdminCentral() ? Centro::distinct()->orderBy('municipio')->pluck('municipio')->all() : [],
             'centros' => $actor->esAdminCentral() ? Centro::orderBy('codigo')->get()->mapWithKeys(
                 fn (Centro $c) => [$c->id => "{$c->codigo} · {$c->nombre}"]
             )->all() : [],

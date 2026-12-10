@@ -31,7 +31,7 @@ Al pulsar **Finalizar atención** en el consultorio, la consulta queda vinculada
 - Las consultas **cerradas** las ven todos los profesionales del centro; los **borradores**, solo su autor.
 - Ventanilla, pantalla y administración **no** ven la historia clínica.
 - Cada vez que alguien abre una historia, una consulta o imprime una receta, queda anotado en la bitácora (quién y cuándo, sin el contenido).
-- La historia queda en el servidor del centro: no se envía al servidor central.
+- La historia queda en el servidor del centro: no se envía al servidor central. Al central solo van **cifras** de los reportes (cuántas consultas, por edad, sexo y diagnóstico), sin nombres ni textos.
 
 ## Reportes para el SNIS
 

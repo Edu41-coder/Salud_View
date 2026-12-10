@@ -15,6 +15,7 @@ enum Rol: string
     case Medico = 'medico';
     case Pantalla = 'pantalla';
     case Farmacia = 'farmacia';
+    case Municipio = 'municipio';
 
     public function etiqueta(): string
     {
@@ -25,7 +26,18 @@ enum Rol: string
             self::Medico => 'Médico/a',
             self::Pantalla => 'Pantalla de turnos',
             self::Farmacia => 'Farmacia',
+            self::Municipio => 'Responsable municipal de salud',
         };
+    }
+
+    /**
+     * Roles de cuentas del central que no pertenecen a un centro. No se combinan con otros.
+     *
+     * @return list<self>
+     */
+    public static function sinCentro(): array
+    {
+        return [self::AdminCentral, self::Municipio];
     }
 
     /**
