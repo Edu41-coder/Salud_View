@@ -16,6 +16,7 @@
             'Sexo' => $paciente->sexo->etiqueta(),
             'Idioma preferido' => $paciente->idioma->etiqueta(),
             'Celular' => $paciente->celular ?? '—',
+            'Avisos por SMS o WhatsApp' => $paciente->acepta_avisos ? 'Acepta' : 'No',
             'Dirección' => $paciente->direccion ?? '—',
             'Registrado en' => $paciente->centroRegistro?->nombre ?? '—',
         ] as $etiqueta => $valor)

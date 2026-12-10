@@ -17,6 +17,7 @@ class PacienteRequest extends FormRequest
             'ci_complemento' => strtoupper(trim((string) $this->ci_complemento)),
             'celular' => preg_replace('/\D/', '', (string) $this->celular) ?: null,
             'sin_documento' => $this->boolean('sin_documento'),
+            'acepta_avisos' => $this->boolean('acepta_avisos'),
         ]);
     }
 
@@ -41,6 +42,7 @@ class PacienteRequest extends FormRequest
             'fecha_nacimiento' => ['required', 'date', 'before_or_equal:today', 'after:1900-01-01'],
             'sexo' => ['required', Rule::enum(Sexo::class)],
             'celular' => ['nullable', 'regex:/^[67]\d{7}$/'],
+            'acepta_avisos' => ['boolean'],
             'idioma' => ['required', Rule::enum(Idioma::class)],
             'direccion' => ['nullable', 'string', 'max:200'],
         ];

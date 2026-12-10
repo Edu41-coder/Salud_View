@@ -141,6 +141,7 @@ Un paciente se registra **una sola vez** y lo comparten todos los módulos. Desd
 | fecha_nacimiento | date | |
 | sexo | char(1) | `F`, `M` |
 | celular | varchar(20) | Nullable |
+| acepta_avisos | boolean | Aceptó recibir avisos por SMS o WhatsApp (Etapa 14). Falso por defecto |
 | idioma | char(2) | `es`, `qu`, `ay`, `gn` |
 | direccion | varchar(200) | Nullable |
 | centro_registro_id | uuid | FK → centros: dónde se registró |
@@ -206,6 +207,24 @@ Cifras de los reportes de cada centro para el consolidado municipal. Las calcula
 
 ### Tablas internas de Laravel — Etapa 0
 `users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations`. La Etapa 5 agrega `personal_access_tokens` (Sanctum, ver arriba).
+
+### `notificaciones` — Etapa 14
+Cola de avisos al paciente (SMS, WhatsApp). No se sincroniza: cada instalación envía los suyos.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros, nullable |
+| tipo | varchar(40) | `citas.confirmacion`, `citas.recordatorio`, `citas.turno`, `vacunas.recordatorio` |
+| clave | varchar(150) | Única: evita repetir un aviso (p. ej. `cita-recordatorio:<id>`) |
+| celular, texto | text 🔒 | Cifrados; **se borran** (null) cuando el aviso se cierra |
+| estado | varchar(12) | `pendiente`, `enviada`, `fallida`, `vencida`, `cancelada` |
+| canal | varchar(20) | Por dónde salió (`sms`, `whatsapp`, `simulado`…) |
+| intentos | tinyint | |
+| enviar_desde | datetime | Respeta el horario de avisos y la espera entre reintentos |
+| vence_en | datetime | Nullable. Después ya no se envía (p. ej. la hora de la cita) |
+| enviada_en | datetime | Nullable |
+| error | varchar(60) | Solo el tipo de error (`http-401`, `ConnectionException`), nunca el mensaje |
 
 ---
 

@@ -1,6 +1,6 @@
 # CLAUDE.md — Salud View
 
-Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** en el central (Etapa 11) la **Historia Clínica v2** con enfermería (Etapa 12) y, en la Etapa 13, tres módulos clínicos opcionales: **Odontología**, **Vacunas** y **Referencias**.
+Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** en el central (Etapa 11) la **Historia Clínica v2** con enfermería (Etapa 12) en la Etapa 13, tres módulos clínicos opcionales (**Odontología**, **Vacunas** y **Referencias**) y, en la Etapa 14, los **avisos por SMS o WhatsApp**.
 
 - Plan por etapas y estado actual: [docs/ETAPAS.md](docs/ETAPAS.md). Antes de empezar una tarea, revisa en qué etapa estamos y no adelantes trabajo de etapas futuras sin pedirlo.
 - Mapa de la base de datos: [docs/MODELO_DATOS.md](docs/MODELO_DATOS.md) (se crea en la Etapa 0). Mantenlo al día cuando cambie una migración.
@@ -172,13 +172,20 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - **Referencias:** `Services/Derivaciones` (enviar, recibir, responder, anular). La referencia es del origen y baja solo al destino; la contrarreferencia es de quien la escribe y baja a los dos. Destino externo: se imprime y el origen registra la respuesta en papel. Solo la ven origen y destino. Los textos usan el cast `App\Casts\CifradoRed` (clave derivada de `SALUD_RED_CLAVE`, igual en toda la red; sin ella lanza `RuntimeException` y `salud:verificar` da error); el profesional viaja como texto, nunca su `personal_id`.
 - Los tres registran un reporte consolidable (`odontologia.atencion`, `vacunas.dosis`, `referencias.resumen`).
 
+### Avisos por SMS o WhatsApp (Etapa 14)
+
+- **Cola en el núcleo:** `App\Notificaciones\Notificador::avisar($paciente, $tipo, $clave, $texto, $vence, $centroId)` pone el aviso en `notificaciones` (modelo `Notificacion`); `salud:avisos` lo envía cada minuto con `procesar()`. Nunca envíes directo desde una pantalla o un servicio: la cola reintenta sin conexión (`Notificador::ESPERAS`), respeta el horario (`salud.avisos.horario`), el vencimiento y la cancelación (`cancelar($clave)`), y prueba los canales en el orden de `SALUD_NOTIFICACIONES` hasta que uno funcione.
+- **Reglas:** solo a pacientes con `acepta_avisos` y celular válido (`Celular::internacional`, +591); la clave (`cita-recordatorio:<id>`) evita duplicados; texto de hasta 320 caracteres **sin nombres, documentos ni datos clínicos**. Celular y texto van cifrados y se borran al cerrar el aviso. Logs y pantalla: solo canal y código de error (`Notificador::codigoError`).
+- **Canales** (`app/Notificaciones/Canales`, registrados en `NotificacionesServiceProvider`): `sms` (HTTP; formato `android` para SMS Gateway for Android en la red local, o `json`), `whatsapp` (Cloud API con plantilla de un parámetro) y `simulado`. Un canal nuevo implementa `CanalNotificacion` (y `CanalConfigurable` si necesita `.env`) y lanza una excepción si falla.
+- **Quién envía** (los avisos no se sincronizan): la instalación dueña del registro. Citas (`Services/AvisosCitas`): confirmación en línea, recordatorio del día anterior (`salud:recordar-citas`, cada hora, solo citas con `origen` = `Salud::identidad()`) y «faltan N turnos» (`citas.aviso_turnos_antes`). Vacunas (`Services/RecordatorioVacunas`, `salud:recordar-vacunas`): el centro de registro del niño, uno por mes. Cada módulo nombra sus tipos con `registrarTipo()` para la pantalla `/avisos` (Gate `avisos.ver`).
+
 ### Portal del paciente (Etapa 6)
 
 - Público en `/ficha`, solo en el central (`SoloCentral`). Rutas en `modulos/Citas/routes/portal.php`, lógica en `Services/Portal` (`ReservaEnLinea`, `SesionPortal`), vistas `citas::portal.*` (layout propio para el celular).
 - El paciente se identifica con CI y fecha de nacimiento; si no existe, se registra y el registro se crea junto con su primera ficha. Nunca reveles si un carnet está registrado (mismo camino y mensajes genéricos).
 - Captcha propio (`App\Support\Captcha`), campo trampa `sitio_web`, límite por carnet con llave HMAC y límites por IP (`portal`, `portal-identificar`, `portal-reservar`).
 - Comprobante sin nombre ni CI; la imagen PNG se genera en el navegador a partir de un SVG (`resources/js/descarga-imagen.js`).
-- Avisos al paciente: implementa `App\Notificaciones\CanalNotificacion`, regístralo en el `Notificador` y actívalo con `SALUD_NOTIFICACIONES`. Nunca escribas el teléfono ni el texto en los logs.
+- Avisos al paciente: ver «Avisos por SMS o WhatsApp (Etapa 14)».
 
 ## QR firmado (validación sin internet)
 
@@ -257,6 +264,7 @@ php artisan salud:cie10 cie10.csv  # cargar o actualizar el catálogo CIE-10 ofi
 php artisan salud:liname liname.csv  # cargar o actualizar el catálogo de medicamentos (sin archivo: el básico)
 php artisan salud:oms tabla.txt --indicador=peso_edad --sexo=F  # importar una tabla LMS de la OMS (o un CSV indicador;sexo;x;l;m;s)
 php artisan salud:pai esquema.csv  # cargar o actualizar el esquema de vacunación (sin archivo: el de referencia)
+php artisan salud:avisos --prueba=71234567  # mandar un aviso de prueba por el primer canal activo (--canal=sms)
 php artisan salud:cifras         # (centro) calcular las cifras del consolidado municipal (--meses=2 --semanas=3)
 ```
 

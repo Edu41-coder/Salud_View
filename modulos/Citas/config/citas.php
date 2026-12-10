@@ -17,11 +17,11 @@ return [
     'hora_corte' => env('SALUD_CITAS_HORA_CORTE', '07:00'),
 
     /*
-    | Clave HMAC con la que este centro firma y valida los QR de las citas (solo modo
-    | local; en el central, las claves de cada centro se guardan cifradas en cit_claves_qr).
-    | Se genera con "php artisan salud:qr-clave". Nunca se escribe en el código ni se sube a Git.
-    | La anterior sigue validando los QR ya entregados mientras dura una rotación.
+    | Avisos por SMS o WhatsApp (Etapa 14): al llamar un turno se avisa al paciente que está
+    | esta cantidad de lugares después. 0 = sin este aviso.
     */
+    'aviso_turnos_antes' => (int) env('SALUD_CITAS_AVISO_TURNOS', 3),
+
     /*
     | Reserva en línea (portal del paciente, servidor central): cuántas fichas pendientes
     | puede tener una persona a la vez, entre todos los centros y canales.
@@ -30,6 +30,12 @@ return [
         'max_activas' => (int) env('SALUD_CITAS_MAX_ACTIVAS', 3),
     ],
 
+    /*
+    | Clave HMAC con la que este centro firma y valida los QR de las citas (solo modo
+    | local; en el central, las claves de cada centro se guardan cifradas en cit_claves_qr).
+    | Se genera con "php artisan salud:qr-clave". Nunca se escribe en el código ni se sube a Git.
+    | La anterior sigue validando los QR ya entregados mientras dura una rotación.
+    */
     'qr' => [
         'clave' => env('SALUD_QR_KEY'),
         'clave_anterior' => env('SALUD_QR_KEY_ANTERIOR'),

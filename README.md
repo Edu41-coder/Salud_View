@@ -2,9 +2,9 @@
 
 Sistema modular de gestión para centros de salud públicos de Bolivia (1er y 2do nivel).
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Segundo módulo: **Historia Clínica** (consulta con signos vitales, CIE-10 y receta; preconsulta de enfermería, control prenatal y crecimiento del niño con el puntaje Z de la OMS). Tercero: **Farmacia** (entrega de recetas por lote, kárdex y alertas de stock y vencimiento). Además, **reportes para el SNIS**: producción de consulta externa, morbilidad CIE-10, vigilancia epidemiológica semanal y movimiento de medicamentos, solo con cifras y exportables a Excel, y un **consolidado municipal** en el servidor central que suma las cifras de todos los centros del municipio. Módulos clínicos opcionales: **Odontología** (odontograma e índices CPO-D/ceo-d), **Vacunas** (carnet del PAI compartido entre los centros del municipio) y **Referencias** (referencia y contrarreferencia entre centros).
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Segundo módulo: **Historia Clínica** (consulta con signos vitales, CIE-10 y receta; preconsulta de enfermería, control prenatal y crecimiento del niño con el puntaje Z de la OMS). Tercero: **Farmacia** (entrega de recetas por lote, kárdex y alertas de stock y vencimiento). Además, **reportes para el SNIS**: producción de consulta externa, morbilidad CIE-10, vigilancia epidemiológica semanal y movimiento de medicamentos, solo con cifras y exportables a Excel, y un **consolidado municipal** en el servidor central que suma las cifras de todos los centros del municipio. Módulos clínicos opcionales: **Odontología** (odontograma e índices CPO-D/ceo-d), **Vacunas** (carnet del PAI compartido entre los centros del municipio) y **Referencias** (referencia y contrarreferencia entre centros). Y **avisos por SMS o WhatsApp** al paciente que los acepta (confirmación y recordatorio de fichas, «faltan 3 turnos», vacunas pendientes), con una cola que funciona sin internet.
 
-> Estado: etapas 0 a 13 terminadas; piloto en campo pendiente (Etapa 7). Plan completo en [docs/ETAPAS.md](docs/ETAPAS.md).
+> Estado: etapas 0 a 14 terminadas; piloto en campo pendiente (Etapa 7). Plan completo en [docs/ETAPAS.md](docs/ETAPAS.md).
 
 ## Principios
 
@@ -70,6 +70,7 @@ En el archivo `.env`:
 | `SALUD_RED_CLAVE` | `base64:…` | Igual en toda la red (central y centros): deriva el id de los pacientes con CI para que no se dupliquen. Nunca se sube a Git |
 | `SALUD_SYNC_URL` | `https://central.ejemplo.bo` | Solo en modo local: dirección del servidor central. Vacía = sin sincronización |
 | `SALUD_SYNC_TOKEN` | `1\|…` | Solo en modo local: token del centro, emitido en el central con `php artisan salud:sync-token CS-001` |
+| `SALUD_NOTIFICACIONES` | p. ej. `sms` o `whatsapp,sms` | Canales de aviso al paciente, en orden de preferencia (`sms`, `whatsapp`, `simulado`). Vacío = sin avisos. Ver [docs/INSTALACION.md](docs/INSTALACION.md) (5.5) |
 | `SALUD_NOTIFICACIONES` | `sms,whatsapp` | Canales de aviso al paciente activos (vacío = ninguno; todavía no hay canales instalados) |
 | `SALUD_CITAS_MAX_ACTIVAS` | `3` | Fichas pendientes que puede tener una persona a la vez en el portal |
 | `SALUD_RESPALDO_CARPETA` | `D:\respaldos-salud-view` | Dónde se guardan los respaldos cifrados (fuera de htdocs, mejor en otro disco) |

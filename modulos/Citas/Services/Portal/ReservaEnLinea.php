@@ -4,7 +4,6 @@ namespace Modulos\Citas\Services\Portal;
 
 use App\Models\Centro;
 use App\Models\Paciente;
-use App\Notificaciones\Notificador;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -16,6 +15,7 @@ use Modulos\Citas\Exceptions\OperacionNoPermitida;
 use Modulos\Citas\Models\Cita;
 use Modulos\Citas\Models\ClaveQr;
 use Modulos\Citas\Models\Cupo;
+use Modulos\Citas\Services\AvisosCitas;
 use Modulos\Citas\Services\ReservadorCitas;
 
 /**
@@ -29,7 +29,7 @@ class ReservaEnLinea
 
     public function __construct(
         private readonly ReservadorCitas $reservador,
-        private readonly Notificador $notificador,
+        private readonly AvisosCitas $avisos,
     ) {}
 
     /**
@@ -108,7 +108,7 @@ class ReservaEnLinea
             throw new OperacionNoPermitida('Este centro todavía no ofrece fichas en línea.');
         }
 
-        $this->notificador->enviar($cita->paciente->celular, $this->aviso($cita));
+        $this->avisos->confirmacion($cita);
 
         return $cita;
     }
@@ -148,23 +148,6 @@ class ReservaEnLinea
             ->values();
     }
 
-    /**
-     * Texto breve (cabe en un SMS), sin nombre ni documento.
-     */
-    public function aviso(Cita $cita): string
-    {
-        $cita->loadMissing(['centro', 'cupo.servicio']);
-
-        return sprintf(
-            'Salud View: ficha confirmada en %s, %s, %s %s. Codigo %s. Lleve este codigo y su carnet.',
-            $cita->centro->nombre,
-            $cita->cupo->servicio->nombre,
-            $cita->cupo->fecha->format('d/m'),
-            substr($cita->cupo->hora, 0, 5),
-            $cita->codigo_corto,
-        );
-    }
-
     private function exigirLimite(Paciente $paciente): void
     {
         $maximo = (int) config('citas.en_linea.max_activas');
@@ -195,6 +178,7 @@ class ReservaEnLinea
                     'ci', 'ci_complemento', 'ci_expedido', 'nombres', 'apellido_paterno', 'apellido_materno',
                     'fecha_nacimiento', 'sexo', 'celular', 'idioma',
                 ])->all(),
+                'acepta_avisos' => filled($datos['celular'] ?? null) && (bool) ($datos['acepta_avisos'] ?? false),
                 'sin_documento' => false,
                 'centro_registro_id' => $centro->id,
             ]);

@@ -8,6 +8,7 @@ Para el personal de admisión. Ingresa con tu usuario y contraseña desde el nav
 
 1. **Buscar al paciente:** escribe su CI (o nombre y apellido) y pulsa **Buscar**.
    - Si no aparece: **+ Registrar paciente nuevo**. Copia los datos **del carnet**. Para niños o personas sin carnet, marca **No tiene carnet de identidad**: el sistema le da un código temporal `SD-…`.
+   - **Avisos por SMS o WhatsApp:** si el centro los usa, pregunta al paciente si quiere recibirlos (recordatorio de su ficha, aviso cuando faltan pocos turnos, vacunas de sus hijos). Marca **Acepta recibir avisos** solo si dice que sí y anota su celular. Se puede cambiar cuando quiera, en **Pacientes → Editar**.
 2. Elige al paciente. En **Dar ficha** verás los servicios con las fichas que quedan hoy.
 3. Si corresponde, elige **Atención preferente**: mujer embarazada, adulto mayor (60+), persona con discapacidad o emergencia. Estas personas pasan antes en la cola.
 4. Pulsa **Dar ficha**. Aparece el número de turno (por ejemplo `A-015`) y la espera estimada.

@@ -9,6 +9,7 @@ use App\Models\Paciente;
 use App\Models\Personal;
 use App\Models\Servicio;
 use App\Models\User;
+use App\Notificaciones\Notificador;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\RolesSeeder;
 use Database\Seeders\ServiciosSeeder;
@@ -66,7 +67,7 @@ class PantallasTest extends TestCase
             route('citas.consultorio.index'), route('citas.consultorio.index', ['personal_id' => Personal::first()->id]),
             route('citas.pantalla.index'), route('citas.pantalla.estado'),
             route('citas.qr.index'), route('citas.reservas.index'),
-            route('sincronizacion.index'),
+            route('sincronizacion.index'), route('avisos.index'),
             route('citas.reservas.comprobante', Cita::firstOrFail()),
             route('citas.encuesta.index'), route('citas.metricas.index'),
             route('citas.metricas.index', ['desde' => today()->subDays(7)->toDateString(), 'hasta' => today()->addDays(7)->toDateString()]),
@@ -76,6 +77,14 @@ class PantallasTest extends TestCase
         foreach ($urls as $url) {
             $this->get($url)->assertOk();
         }
+
+        // Avisos (Etapa 14): con un canal activo y uno en la cola.
+        config(['salud.notificaciones' => ['simulado']]);
+        $paciente = Paciente::first();
+        $paciente->update(['celular' => '71234567', 'acepta_avisos' => true]);
+        app(Notificador::class)->avisar($paciente, 'citas.recordatorio', 'pantalla', 'Hola', null, User::where('usuario', 'admin.centro')->value('centro_id'));
+        $this->get(route('avisos.index'))->assertOk()->assertSee('Recordatorio de ficha')->assertDontSee('71234567');
+        $this->get(route('pacientes.edit', $paciente))->assertOk()->assertSee('Acepta recibir avisos');
     }
 
     public function test_pantallas_del_administrador_central(): void
@@ -90,6 +99,7 @@ class PantallasTest extends TestCase
             route('usuarios.edit', User::where('usuario', 'ventanilla')->sole()),
             route('citas.feriados.index'), route('citas.feriados.create'),
             route('citas.metricas.index'), route('citas.metricas.index', ['centro' => Centro::where('codigo', 'CS-001')->value('id')]),
+            route('avisos.index'),
         ] as $url) {
             $this->get($url)->assertOk();
         }

@@ -17,7 +17,8 @@
         <x-seleccion nombre="ci_expedido" etiqueta="Carnet expedido en" :opciones="$departamentos" vacio="Elige…" required />
         <x-seleccion nombre="sexo" etiqueta="Sexo" :opciones="$sexos" vacio="Elige…" required />
         <x-seleccion nombre="idioma" etiqueta="Idioma en el que prefieres que te atiendan" :opciones="$idiomas" valor="es" required />
-        <x-campo nombre="celular" etiqueta="Celular (opcional)" inputmode="numeric" maxlength="8" autocomplete="tel" ayuda="8 dígitos. Para avisarte de tu ficha." />
+        <x-campo nombre="celular" etiqueta="Celular (opcional)" inputmode="numeric" maxlength="8" autocomplete="tel" ayuda="8 dígitos." />
+        <x-casilla nombre="acepta_avisos" etiqueta="Quiero recibir avisos de mis fichas por SMS o WhatsApp en este celular." />
         <div>
             <x-casilla nombre="acepto" etiqueta="Acepto que el sistema de salud use estos datos para mi atención." />
             @error('acepto')

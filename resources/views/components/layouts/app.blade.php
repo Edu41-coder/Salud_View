@@ -78,6 +78,9 @@
                         <a href="{{ route('consolidado.index') }}" class="{{ $enlace('consolidado.*') }}">Consolidado</a>
                     @endcan
                 @endif
+                @can('avisos.ver')
+                    <a href="{{ route('avisos.index') }}" class="{{ $enlace('avisos.*') }}">Avisos</a>
+                @endcan
                 @can('verSincronizacion')
                     <a href="{{ route('sincronizacion.index') }}" class="{{ $enlace('sincronizacion.*') }}">Sincronización</a>
                 @endcan

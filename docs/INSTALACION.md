@@ -127,6 +127,8 @@ Como es el primer (y único) VirtualHost, responde a cualquier dirección: desde
    SALUD_SYNC_URL=              # https://… del servidor central (vacío = sin sincronización)
    SALUD_SYNC_TOKEN=            # lo genera el central: php artisan salud:sync-token CS-045
 
+   SALUD_NOTIFICACIONES=        # avisos por SMS o WhatsApp (opcional): ver sección 5.5
+
    SALUD_RESPALDO_CARPETA=D:\respaldos-salud-view
    SALUD_RESPALDO_CLAVE=        # ver sección 6
    ```
@@ -232,7 +234,7 @@ php artisan optimize
 
 ## 4. Tareas programadas
 
-Salud View genera la agenda cada noche, pasa a la ventanilla los cupos en línea que nadie reservó, sincroniza cada 2 minutos, calcula a las 22:15 las cifras del consolidado municipal (solo números) y hace el respaldo a las 23:00. Para eso, Windows tiene que ejecutar un comando **cada minuto**.
+Salud View genera la agenda cada noche, pasa a la ventanilla los cupos en línea que nadie reservó, sincroniza cada 2 minutos, calcula a las 22:15 las cifras del consolidado municipal (solo números), hace el respaldo a las 23:00 y, si hay avisos activos, envía los SMS o WhatsApp cada minuto. Para eso, Windows tiene que ejecutar un comando **cada minuto**.
 
 En una consola **como administrador**:
 
@@ -283,6 +285,53 @@ La cámara del navegador solo funciona en el propio servidor (`localhost`) o con
 ### 5.4 Tablet de la encuesta (opcional)
 
 Abre `http://192.168.1.10/citas/encuesta` con una cuenta de rol **pantalla**, en modo pantalla completa. Las respuestas son anónimas y alimentan el indicador de satisfacción.
+
+### 5.5 Avisos por SMS o WhatsApp (opcional)
+
+Salud View puede avisar al paciente que **aceptó** recibir avisos (se pregunta en ventanilla y en el portal): confirmación de la ficha en línea, recordatorio el día anterior, «faltan 3 turnos» y vacunas pendientes de sus hijos. Los avisos esperan en una cola: sin internet o con el canal caído, se reintentan solos; la atención nunca se detiene. Salen de 08:00 a 20:00 (`SALUD_AVISOS_DESDE`, `SALUD_AVISOS_HASTA`).
+
+Se activan en `.env` con `SALUD_NOTIFICACIONES`, en orden de preferencia (si el primero falla, prueba el siguiente): `SALUD_NOTIFICACIONES=whatsapp,sms`.
+
+**SMS con un celular Android (recomendado para empezar).** Funciona **sin internet**, por la red del centro, y cuesta lo que el plan del chip.
+
+1. Un celular Android con un chip con saldo o plan de SMS, siempre cargando y conectado al Wi-Fi del centro, con **IP fija** (resérvala en el router).
+2. Instala la aplicación libre **SMS Gateway for Android** (licencia Apache-2.0; desde su página oficial o F-Droid) y activa el **servidor local**. Anota la dirección, el usuario y la contraseña que muestra.
+3. En el `.env` del servidor:
+
+   ```
+   SALUD_NOTIFICACIONES=sms
+   SALUD_SMS_FORMATO=android
+   SALUD_SMS_URL=http://192.168.1.50:8080/message
+   SALUD_SMS_USUARIO=sms
+   SALUD_SMS_CLAVE=la-contraseña-de-la-aplicacion
+   ```
+
+   Revisa en la aplicación que la ruta sea `/message` y que acepte `{"message": …, "phoneNumbers": […]}`; si tu versión usa otra, cambia `SALUD_SMS_URL`.
+
+**SMS por un proveedor.** Con `SALUD_SMS_FORMATO=json`, Salud View envía `POST SALUD_SMS_URL` con `{"to": "+591…", "text": "…"}` y `SALUD_SMS_CLAVE` como token `Bearer`. Si el proveedor usa otra API, un técnico agrega una clase que implemente `App\Notificaciones\CanalNotificacion` (unas 30 líneas).
+
+**WhatsApp Business (Cloud API).** Necesita internet, una cuenta de WhatsApp Business del municipio y un número propio.
+
+1. En la plataforma de Meta para desarrolladores crea la aplicación de WhatsApp, registra el número y genera un **token permanente** (usuario del sistema).
+2. Crea y espera la aprobación de una **plantilla** de categoría *utilidad*, idioma *español*, nombre `aviso_salud`, con el cuerpo `{{1}}` (un solo parámetro: Salud View pone ahí el texto del aviso).
+3. En el `.env`:
+
+   ```
+   SALUD_NOTIFICACIONES=whatsapp,sms
+   SALUD_WHATSAPP_TOKEN=el-token
+   SALUD_WHATSAPP_NUMERO_ID=el-id-del-numero
+   SALUD_WHATSAPP_PLANTILLA=aviso_salud
+   ```
+
+**Probar.** Después de `php artisan optimize`:
+
+```bat
+php artisan salud:avisos --prueba=71234567 --canal=sms
+```
+
+Debe llegar «Salud View: aviso de prueba». `salud:verificar` muestra si falta algún dato, y el administrador ve el estado en **Avisos**. Para capacitar sin enviar mensajes, usa `SALUD_NOTIFICACIONES=simulado`.
+
+Notas: las fichas en línea las confirma y recuerda el **central** (configura ahí el canal si se usa el portal); las de ventanilla, el «faltan 3 turnos» y las vacunas, el **centro**. El número y el texto se borran de la cola al enviar.
 
 ---
 

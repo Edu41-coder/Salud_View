@@ -4,12 +4,15 @@ namespace Modulos\Citas\Tests\Feature;
 
 use App\Models\Centro;
 use App\Models\CentroServicio;
+use App\Models\Notificacion;
 use App\Models\Paciente;
 use App\Notificaciones\Aviso;
 use App\Notificaciones\CanalNotificacion;
 use App\Notificaciones\Notificador;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Modulos\Citas\Enums\CanalCupo;
 use Modulos\Citas\Enums\CanalOrigen;
@@ -63,6 +66,12 @@ class PortalTest extends TestCase
         $this->travel(3)->seconds();
 
         return $this->post('/ficha', ['ci' => $ci, 'ci_complemento' => '', 'fecha_nacimiento' => $fecha, 'captcha' => (string) $respuesta, ...$extra]);
+    }
+
+    private function cupoOtroDia(): Cupo
+    {
+        return Cupo::where('canal', CanalCupo::Online)->where('estado', EstadoCupo::Libre)
+            ->whereDate('fecha', '>', today())->orderBy('fecha')->orderBy('hora')->firstOrFail();
     }
 
     private function cupoEnLinea(int $indice = 0): Cupo
@@ -254,14 +263,32 @@ class PortalTest extends TestCase
         app(Notificador::class)->registrar($canal);
         config(['salud.notificaciones' => ['prueba', 'desconocido']]);
 
+        // Sin consentimiento, no hay aviso.
         $this->identificarse();
         $this->post(route('citas.portal.guardar'), ['cupo_id' => $this->cupoEnLinea()->id]);
+        $this->assertSame(0, Notificacion::count());
 
+        $this->paciente->update(['acepta_avisos' => true]);
+        $this->post(route('citas.portal.guardar'), ['cupo_id' => $this->cupoOtroDia()->id]);
+        $cita = Cita::latest('created_at')->latest('id')->firstOrFail();
+
+        // A las 06:30 espera al horario de avisos (desde las 08:00).
+        $aviso = Notificacion::sole();
+        $this->assertSame(Notificacion::PENDIENTE, $aviso->estado);
+        $this->assertSame('08:00', $aviso->enviar_desde->format('H:i'));
+        $this->assertSame(0, app(Notificador::class)->procesar()['enviadas']);
+
+        $this->travelTo(today()->setTime(8, 1));
+        $this->assertSame(1, app(Notificador::class)->procesar()['enviadas']);
         $this->assertCount(1, $canal->avisos);
-        $this->assertSame('71234567', $canal->avisos[0]->celular);
-        $this->assertStringContainsString(Cita::sole()->codigo_corto, $canal->avisos[0]->texto);
+        $this->assertSame('+59171234567', $canal->avisos[0]->celular);
+        $this->assertStringContainsString($cita->codigo_corto, $canal->avisos[0]->texto);
         $this->assertStringNotContainsString('Rosaura', $canal->avisos[0]->texto);
         $this->assertStringNotContainsString('6012345', $canal->avisos[0]->texto);
+
+        // Después de enviar no quedan ni el número ni el texto.
+        $fila = DB::table('notificaciones')->sole();
+        $this->assertSame(['enviada', 'prueba', null, null], [$fila->estado, $fila->canal, $fila->celular, $fila->texto]);
     }
 
     public function test_un_canal_que_falla_no_impide_la_reserva(): void
@@ -279,10 +306,16 @@ class PortalTest extends TestCase
             }
         });
         config(['salud.notificaciones' => ['roto']]);
+        $this->paciente->update(['acepta_avisos' => true]);
 
         $this->identificarse();
-        $this->post(route('citas.portal.guardar'), ['cupo_id' => $this->cupoEnLinea()->id])->assertRedirect();
-
+        $this->post(route('citas.portal.guardar'), ['cupo_id' => $this->cupoOtroDia()->id])->assertRedirect();
         $this->assertSame(1, Cita::count());
+
+        Log::spy();
+        $this->travelTo(today()->setTime(9, 0));
+        $this->assertSame(1, app(Notificador::class)->procesar()['reintentos']);
+        $this->assertSame(['pendiente', 'RuntimeException'], [Notificacion::sole()->estado, Notificacion::sole()->error]);
+        Log::shouldHaveReceived('warning')->with('Aviso no enviado', ['canal' => 'roto', 'error' => 'RuntimeException']);
     }
 }

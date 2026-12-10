@@ -1,9 +1,9 @@
 # Etapas de desarrollo — Salud View
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** (Etapa 11) la **Historia Clínica v2** con enfermería (Etapa 12) y la **Historia Clínica v3** (Etapa 13): tres módulos opcionales, Odontología, Vacunas y Referencias.
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** (Etapa 11), la **Historia Clínica v2** con enfermería (Etapa 12), la **Historia Clínica v3** (Etapa 13: tres módulos opcionales, Odontología, Vacunas y Referencias) y los **avisos por SMS o WhatsApp** (Etapa 14).
 Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las etapas 4 a 6 agregan los canales en línea, la 7 prepara el piloto, las 8 y 9 suman los módulos de historia clínica y farmacia, la 10 saca de ellos los reportes para el SNIS y la 11 los suma por municipio en el central.
 
-**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia), sus reportes para el SNIS, el consolidado municipal la Historia Clínica v2 (preconsulta de enfermería, control prenatal y crecimiento) y los módulos de la Etapa 13 (Odontología, Vacunas y Referencias) están hechos y probados (229 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final.
+**Estado (2026-12-10):** los tres módulos (Citas, Historia Clínica y Farmacia), sus reportes para el SNIS, el consolidado municipal, la Historia Clínica v2 (preconsulta de enfermería, control prenatal y crecimiento), los módulos de la Etapa 13 (Odontología, Vacunas y Referencias) y los avisos por SMS o WhatsApp (Etapa 14) están hechos y probados (241 pruebas). Lo abierto es el piloto en campo (Etapa 7) y las decisiones pendientes del final (hosting del central y qué canal de avisos contratar).
 
 Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 
@@ -23,6 +23,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 11 | Consolidado municipal | El central suma las cifras de los centros por municipio; rol del responsable municipal | ✅ |
 | 12 | Historia Clínica v2 | Preconsulta de enfermería, control prenatal y crecimiento del niño con puntaje Z de la OMS; rol enfermería | ✅ |
 | 13 | Historia Clínica v3 | Tres módulos opcionales: odontograma con CPO-D/ceo-d, carnet de vacunas (PAI) compartido en la red y referencia y contrarreferencia entre centros | ✅ |
+| 14 | Avisos por SMS o WhatsApp | Confirmación y recordatorio de fichas, «faltan 3 turnos» y vacunas pendientes, con consentimiento, en una cola que funciona sin internet | ✅ |
 
 ## Tablas que agrega cada etapa
 
@@ -46,6 +47,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 13 | Odontología | `odo_atenciones`, `odo_hallazgos`, `odo_procedimientos` |
 | 13 | Vacunas | `vac_esquema`, `vac_dosis` |
 | 13 | Referencias | `ref_referencias`, `ref_contrarreferencias` |
+| 14 | Núcleo | `notificaciones`; `pacientes.acepta_avisos` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -254,7 +256,7 @@ Flujo del día, 100 % en la red local:
 - **Protección contra abuso:** captcha propio (suma o resta en palabras, un solo uso, mínimo 2 s; `App\Support\Captcha`), campo trampa, 5 intentos fallidos por carnet cada 15 min (la llave es un HMAC, el CI no queda en la caché), límites por IP generosos (muchos celulares comparten la IP del operador) y un máximo de fichas pendientes por persona (`SALUD_CITAS_MAX_ACTIVAS`, 3). El captcha frena robots genéricos, no un ataque dirigido; si hiciera falta, se puede cambiar por otro sin tocar el portal.
 - **Cancelar:** desde el portal solo las fichas sacadas en línea y antes de su hora; el cupo vuelve a estar libre y la cancelación baja al centro con la sincronización. Las de ventanilla las maneja el centro.
 - **Comprobante:** página para el celular con QR, código corto y datos de la cita, sin nombre ni CI. «Descargar imagen» convierte en el navegador un SVG del servidor en PNG (sin librerías); «Imprimir o guardar como PDF» usa la impresión del navegador. Se evitó una librería de PDF en el servidor.
-- **Avisos:** interfaz `App\Notificaciones\CanalNotificacion` y `Notificador` en el núcleo; los canales se activan con `SALUD_NOTIFICACIONES`. Todavía no hay canales instalados (SMS y WhatsApp necesitan un proveedor y se elegirán para el piloto). El texto del aviso no lleva nombre ni CI; un canal que falla no impide la reserva y se registra sin datos.
+- **Avisos:** interfaz `App\Notificaciones\CanalNotificacion` y `Notificador` en el núcleo; los canales se activan con `SALUD_NOTIFICACIONES`. Los canales y la cola llegaron en la Etapa 14. El texto del aviso no lleva nombre ni CI; un canal que falla no impide la reserva y se registra sin datos.
 - Las reservas por teléfono y por promotor de salud siguen entrando por la ventanilla (`CanalOrigen::Telefono` y `Promotor`), con cupos presenciales.
 
 ## Etapa 7 — Piloto municipal 🟨
@@ -495,6 +497,43 @@ Pendiente:
 
 ---
 
+## Etapa 14 — Avisos por SMS o WhatsApp ✅
+
+**Objetivo:** que el paciente reciba en su celular la confirmación y el recordatorio de su ficha, el aviso de que su turno se acerca y el de vacunas pendientes de sus hijos, **sin atar el sistema a un proveedor** ni hacer que la atención dependa de internet.
+
+**Resultado (2026-12-10):** 241 pruebas pasando (`AvisosTest`, `AvisosCitasTest`, el recordatorio en `VacunasTest`, la pantalla en `PantallasTest` y las del portal actualizadas).
+
+Hecho:
+
+- **Cola de avisos** en el núcleo (`notificaciones`, `App\Notificaciones\Notificador`): los módulos ponen el aviso con `avisar()` y la tarea `salud:avisos` (cada minuto, solo si hay canales activos) lo envía. Sin conexión o con un canal caído, el aviso **espera y se reintenta** (1, 5, 15, 60 y 180 minutos) y después queda como «no enviado»; la atención nunca se detiene. Una clave por aviso evita duplicados; los avisos tienen vencimiento (un recordatorio no sale después de la cita) y se cancelan si la cita se cancela.
+- **Horario de avisos** (`SALUD_AVISOS_DESDE` / `HASTA`, 08:00 a 20:00): fuera de él, esperan a la mañana.
+- **Consentimiento:** `pacientes.acepta_avisos` (falso por defecto). Se pregunta en ventanilla (ficha del paciente) y en el registro del portal. Sin consentimiento o sin celular válido no se encola nada.
+- **Privacidad:** el celular y el texto se guardan **cifrados** mientras esperan y **se borran al enviar** (o al vencer, cancelarse o darse por perdido); queda solo el tipo de aviso, el estado, el canal y la hora. Los textos no llevan nombre, CI ni datos clínicos. Los logs y la pantalla registran solo el canal y el tipo de error (`http-401`, `ConnectionException`).
+- **Canales intercambiables** (`SALUD_NOTIFICACIONES`, en orden de preferencia; si el primero falla, prueba el siguiente):
+  - `sms`: por HTTP. Formato `android` para la aplicación libre **SMS Gateway for Android** (Apache-2.0) en un celular con chip local, que el servidor alcanza **por la red interna, sin internet**; o formato `json` para un proveedor o adaptador propio. El texto va sin tildes para no partir el SMS.
+  - `whatsapp`: API oficial de WhatsApp Business (Cloud API), con una plantilla de utilidad de un solo parámetro.
+  - `simulado`: no envía nada; para capacitación.
+  - Otro proveedor: una clase que implemente `CanalNotificacion`.
+- **Avisos de Citas** (`Services/AvisosCitas`): confirmación de la ficha en línea (central); **recordatorio del día anterior** (`salud:recordar-citas`, cada hora, idempotente), que envía solo la instalación que creó la cita para que nunca salga dos veces; y **«faltan 3 turnos»** al llamar un turno (`SALUD_CITAS_AVISO_TURNOS`, 0 = no).
+- **Aviso de Vacunas** (`Services/RecordatorioVacunas`, `salud:recordar-vacunas` los lunes): a la familia del menor con dosis atrasadas o que ya le tocan, uno por mes como mucho, solo desde el centro donde está registrado. No dice qué vacunas ni el nombre del niño.
+- **Pantalla «Avisos»** (administrador del centro, o el central): canales y lo que les falta, cifras de los últimos 30 días por tipo y estado, y los últimos avisos, sin números ni textos. `salud:avisos --prueba=7XXXXXXX` manda un aviso de prueba; `salud:verificar` revisa los canales y la cola.
+- Guía de instalación (cómo instalar la pasarela Android y la plantilla de WhatsApp), manuales del administrador y de ventanilla, modelo de datos, README y CLAUDE.md actualizados.
+
+Decisiones:
+
+- **Sin proveedor elegido:** el sistema queda listo para cualquiera. Para el piloto se recomienda empezar con un **celular Android con chip** (funciona sin internet, sin contrato empresarial, costo del plan) y sumar WhatsApp donde el municipio tenga cuenta empresarial.
+- **Una cola y no envío directo:** la reserva y la cola del consultorio no esperan al canal, y un corte de internet no pierde avisos.
+- **Consentimiento explícito** (falso por defecto) y **borrado del número al enviar**: el sistema no acumula teléfonos ni textos en otra tabla.
+- **No se sincroniza:** cada instalación envía los suyos; las reglas de quién envía (el dueño de la cita, el centro de registro del niño) evitan avisos repetidos.
+
+Pendiente:
+
+- [ ] Elegir el canal del piloto y probarlo en campo (cobertura, costo por mensaje, entrega).
+- [ ] Respuestas del paciente (p. ej. «NO» para dejar de recibir avisos o «CANCELAR» la ficha): necesita un canal con mensajes entrantes.
+- [ ] Textos en quechua, aymara y guaraní según el idioma del paciente.
+
+---
+
 ## Módulos y próximos pasos posibles
 
 Cada módulo vive en `modulos/`, se activa por centro (`SALUD_MODULOS`) y se puede vender por separado (implementación, capacitación y soporte). Los tres se comunican solo por eventos del núcleo:
@@ -515,11 +554,12 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 | Odontología (`odo_`) | ✅ Primera versión (opcional) | 13 |
 | Vacunas (`vac_`) | ✅ Primera versión (opcional; carnet compartido en el municipio) | 13 |
 | Referencias (`ref_`) | ✅ Primera versión (opcional; necesita `SALUD_RED_CLAVE`) | 13 |
+| Avisos por SMS o WhatsApp (núcleo) | ✅ Primera versión (canal por elegir) | 14 |
 
-Próximos pasos posibles (para elegir la Etapa 14):
+Próximos pasos posibles (para elegir la Etapa 15):
 
 - **Historia Clínica v4:** carnet perinatal (CLAP), parto y puerperio, suplementos del menor de 5 años.
-- **Avisos por SMS o WhatsApp** (necesita elegir proveedor), reserva por promotor de salud e interfaz en quechua, aymara y guaraní.
+- **Reserva por promotor de salud** e **interfaz en quechua, aymara y guaraní** (también para los avisos).
 
 ## Decisiones tomadas
 
@@ -537,9 +577,10 @@ Próximos pasos posibles (para elegir la Etapa 14):
 | Consolidado | El centro calcula sus cifras y el central las suma; nunca viajan registros clínicos (Etapa 11) |
 | Módulos clínicos opcionales | Odontología, Vacunas y Referencias son módulos aparte que se quitan de `SALUD_MODULOS` sin tocar los demás (Etapa 13) |
 | Datos entre centros | Solo la hoja de referencia con su contrarreferencia (cifradas con la clave de la red) y el carnet de vacunas del municipio (Etapa 13) |
+| Avisos al paciente | Cola en el núcleo con consentimiento, horario y reintentos; canales intercambiables (SMS por celular Android, WhatsApp, otros); el número se borra al enviar (Etapa 14) |
 | Roles | Un rol nuevo (p. ej. `farmacia`) se agrega al enum del núcleo y lo crea una migración en las instalaciones en uso |
 
 ## Decisiones pendientes
 
 - **Hosting del servidor central:** nube nacional, servidor del municipio o un proveedor elegido por el cliente.
-- **Proveedor de SMS y WhatsApp** para la etapa 6+ (costos y requisitos de cuenta empresarial).
+- **Canal de avisos del piloto:** celular Android con chip (recomendado para empezar), un proveedor de SMS o WhatsApp Business (costos y cuenta empresarial). El sistema ya soporta los tres (Etapa 14).

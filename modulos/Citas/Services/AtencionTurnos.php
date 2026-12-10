@@ -19,6 +19,8 @@ use Modulos\Citas\Models\Turno;
  */
 class AtencionTurnos
 {
+    public function __construct(private readonly AvisosCitas $avisos) {}
+
     /**
      * Turno que el profesional está llamando o atendiendo ahora.
      */
@@ -32,7 +34,7 @@ class AtencionTurnos
 
     public function llamarSiguiente(Personal $profesional): Turno
     {
-        return DB::transaction(function () use ($profesional) {
+        $turno = DB::transaction(function () use ($profesional) {
             if ($actual = $this->actual($profesional)) {
                 throw new OperacionNoPermitida("Termina con el turno {$actual->numero} antes de llamar al siguiente.");
             }
@@ -57,6 +59,11 @@ class AtencionTurnos
 
             return $siguiente;
         });
+
+        // «Faltan N turnos» al que espera más atrás (si aceptó avisos).
+        $this->avisos->turnoCerca($turno);
+
+        return $turno;
     }
 
     public function volverALlamar(Turno $turno): void

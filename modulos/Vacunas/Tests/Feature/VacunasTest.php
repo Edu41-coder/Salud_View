@@ -7,12 +7,14 @@ use App\Enums\Profesion;
 use App\Enums\Rol;
 use App\Enums\Sexo;
 use App\Models\Centro;
+use App\Models\Notificacion;
 use App\Models\Paciente;
 use App\Models\Personal;
 use App\Models\User;
 use App\Support\Periodo;
 use App\Support\Salud;
 use App\Sync\EmisorBajada;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +24,7 @@ use Modulos\Vacunas\Models\Dosis;
 use Modulos\Vacunas\Models\EsquemaDosis;
 use Modulos\Vacunas\Services\Carnet;
 use Modulos\Vacunas\Services\ImportadorEsquema;
+use Modulos\Vacunas\Services\RecordatorioVacunas;
 use Modulos\Vacunas\Services\ReporteVacunas;
 use Modulos\Vacunas\Services\Vacunacion;
 use Tests\TestCase;
@@ -158,6 +161,30 @@ class VacunasTest extends TestCase
         $this->assertContains($nino->id, $cambios->where('entidad', 'pacientes')->pluck('id')->all());
         // El id del personal es de cada servidor: no viaja.
         $this->assertArrayNotHasKey('personal_id', $cambios->firstWhere('id', $delVecino->id)['datos']);
+    }
+
+    public function test_recuerda_a_la_familia_una_vez_al_mes(): void
+    {
+        config(['salud.notificaciones' => ['simulado']]);
+        $atrasado = $this->nino(200);
+        $atrasado->update(['celular' => '71234567', 'acepta_avisos' => true]);
+        $sinAviso = $this->nino(200);
+        $sinAviso->update(['celular' => '71234567', 'acepta_avisos' => false]);
+        $deOtroCentro = $this->nino(200);
+        $deOtroCentro->update(['celular' => '71234567', 'acepta_avisos' => true, 'centro_registro_id' => Centro::factory()->create()->id]);
+        $recienNacido = $this->nino(0);
+        $recienNacido->update(['celular' => '71234567', 'acepta_avisos' => true]);
+        app(Vacunacion::class)->registrar($recienNacido, $this->personal, ['vacuna' => 'BCG', 'dosis' => 1, 'fecha' => today()->toDateString()]);
+
+        $this->artisan('salud:recordar-vacunas')->expectsOutputToContain('1 recordatorios')->assertSuccessful();
+        $this->assertSame(0, app(RecordatorioVacunas::class)->encolar()); // ya avisado este mes
+
+        $aviso = Notificacion::sole();
+        $this->assertStringStartsWith("vacunas:{$atrasado->id}:", $aviso->clave);
+        $this->assertStringNotContainsString($atrasado->nombres, $aviso->texto);
+        $this->assertStringNotContainsString('PENTA', $aviso->texto);
+
+        $this->assertSame(1, app(RecordatorioVacunas::class)->encolar(CarbonImmutable::today()->addMonth()));
     }
 
     public function test_importa_el_esquema(): void

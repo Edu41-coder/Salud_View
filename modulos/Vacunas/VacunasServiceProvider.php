@@ -6,6 +6,7 @@ use App\Enums\Rol;
 use App\Models\Centro;
 use App\Models\Paciente;
 use App\Models\User;
+use App\Notificaciones\Notificador;
 use App\Support\AccionesPaciente;
 use App\Support\Cifras\PeriodoCifras;
 use App\Support\Diagnostico;
@@ -13,17 +14,21 @@ use App\Support\MenuModulos;
 use App\Support\Periodo;
 use App\Support\PersonalDeSalud;
 use App\Support\Reportes;
+use App\Support\Salud;
 use App\Sync\EntidadSync;
 use App\Sync\RegistroSync;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Modulos\Vacunas\Console\ImportarEsquema;
+use Modulos\Vacunas\Console\RecordarVacunas;
 use Modulos\Vacunas\database\seeders\EsquemaSeeder;
 use Modulos\Vacunas\database\seeders\VacunasDemoSeeder;
 use Modulos\Vacunas\Models\Dosis;
 use Modulos\Vacunas\Models\EsquemaDosis;
+use Modulos\Vacunas\Services\RecordatorioVacunas;
 use Modulos\Vacunas\Services\ReporteVacunas;
 
 /**
@@ -44,8 +49,15 @@ class VacunasServiceProvider extends ServiceProvider
         $this->app->tag([VacunasDemoSeeder::class], 'salud.seeders-demo');
     }
 
-    public function boot(MenuModulos $menu, AccionesPaciente $acciones, Reportes $reportes, RegistroSync $sync): void
+    public function boot(MenuModulos $menu, AccionesPaciente $acciones, Reportes $reportes, RegistroSync $sync, Notificador $notificador): void
     {
+        // Aviso a la familia por SMS o WhatsApp (Etapa 14): los lunes, solo en el centro.
+        $notificador->registrarTipo(RecordatorioVacunas::TIPO, 'Vacunas pendientes');
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command('salud:recordar-vacunas')
+            ->weeklyOn(1, '09:00')
+            ->when(fn () => Salud::esLocal() && app(Notificador::class)->activos() !== [])
+            ->withoutOverlapping());
+
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'vacunas');
 
@@ -57,7 +69,7 @@ class VacunasServiceProvider extends ServiceProvider
         Route::middleware(['web', 'auth'])->prefix('vacunas')->name('vacunas.')->group(__DIR__.'/routes/web.php');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ImportarEsquema::class]);
+            $this->commands([ImportarEsquema::class, RecordarVacunas::class]);
         }
 
         // Dosis: suben del centro que las registra y bajan a los centros del mismo municipio,

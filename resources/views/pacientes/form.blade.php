@@ -39,5 +39,6 @@
             <x-campo nombre="celular" etiqueta="Celular" :valor="$paciente->celular" inputmode="numeric" placeholder="71234567" />
             <x-campo nombre="direccion" etiqueta="Dirección" :valor="$paciente->direccion" />
         </div>
+        <x-casilla nombre="acepta_avisos" etiqueta="Acepta recibir avisos de sus fichas y vacunas por SMS o WhatsApp (pregúntale; necesita celular)" :marcado="$paciente->acepta_avisos" />
     </x-formulario>
 </x-layouts.app>

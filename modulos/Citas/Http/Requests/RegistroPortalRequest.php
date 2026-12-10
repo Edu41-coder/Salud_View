@@ -31,6 +31,7 @@ class RegistroPortalRequest extends FormRequest
             'ci_expedido' => ['required', Rule::enum(Departamento::class)],
             'sexo' => ['required', Rule::enum(Sexo::class)],
             'celular' => ['nullable', 'regex:/^[67]\d{7}$/'],
+            'acepta_avisos' => ['boolean'],
             'idioma' => ['required', Rule::enum(Idioma::class)],
             'acepto' => ['accepted'],
         ];

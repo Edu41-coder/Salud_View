@@ -33,6 +33,8 @@ Una misma dosis no se registra dos veces (salvo las vacunas a demanda). Si te eq
 
 El inicio de **Vacunas** muestra los niños menores de 5 años registrados o vacunados en el centro que tienen dosis **atrasadas** o que **ya les tocan**. Sirve para la visita domiciliaria o para llamar a la familia.
 
+Si el centro usa los **avisos por SMS o WhatsApp**, cada lunes el sistema avisa a la familia de los niños **registrados en este centro** (como mucho una vez al mes; a los registrados en otro centro les avisa el suyo), siempre que haya aceptado recibir avisos en la ficha del paciente. El mensaje no dice el nombre del niño ni qué vacunas le faltan: solo que se acerquen con el carnet.
+
 ## Reporte
 
 **Reportes → Dosis aplicadas**: dosis aplicadas en el centro por vacuna y grupo de edad, en pantalla y en CSV para Excel. Solo cifras, sin nombres. Lo ven el personal de salud y el administrador del centro; el responsable municipal ve la suma de todos los centros en el **consolidado**.

@@ -5,6 +5,7 @@ namespace Modulos\Citas;
 use App\Enums\Rol;
 use App\Http\Middleware\SoloCentral;
 use App\Models\User;
+use App\Notificaciones\Notificador;
 use App\Support\Diagnostico;
 use App\Support\MenuModulos;
 use App\Support\Reportes;
@@ -20,9 +21,11 @@ use Illuminate\Support\ServiceProvider;
 use Modulos\Citas\Console\ClaveQr;
 use Modulos\Citas\Console\GenerarCupos;
 use Modulos\Citas\Console\LiberarCupos;
+use Modulos\Citas\Console\RecordarCitas;
 use Modulos\Citas\database\seeders\CitasDemoSeeder;
 use Modulos\Citas\database\seeders\FeriadosSeeder;
 use Modulos\Citas\database\seeders\HorariosDemoSeeder;
+use Modulos\Citas\Enums\EstadoCita;
 use Modulos\Citas\Models\Bloqueo;
 use Modulos\Citas\Models\Cita;
 use Modulos\Citas\Models\Cupo;
@@ -35,6 +38,7 @@ use Modulos\Citas\Policies\CupoPolicy;
 use Modulos\Citas\Policies\FeriadoPolicy;
 use Modulos\Citas\Policies\HorarioPolicy;
 use Modulos\Citas\Policies\TurnoPolicy;
+use Modulos\Citas\Services\AvisosCitas;
 use Modulos\Citas\Sync\EntidadesCitas;
 
 /**
@@ -52,8 +56,19 @@ class CitasServiceProvider extends ServiceProvider
         $this->app->tag([HorariosDemoSeeder::class, CitasDemoSeeder::class], 'salud.seeders-demo');
     }
 
-    public function boot(MenuModulos $menu, RegistroSync $sync, Reportes $reportes): void
+    public function boot(MenuModulos $menu, RegistroSync $sync, Reportes $reportes, Notificador $notificador): void
     {
+        // Avisos al paciente (Etapa 14): nombres para la pantalla de avisos y, al cancelar
+        // una cita, se cancela lo que todavía no salió.
+        $notificador->registrarTipo(AvisosCitas::CONFIRMACION, 'Ficha en línea confirmada');
+        $notificador->registrarTipo(AvisosCitas::RECORDATORIO, 'Recordatorio de ficha (día anterior)');
+        $notificador->registrarTipo(AvisosCitas::TURNO, 'Su turno se acerca');
+        Cita::updated(function (Cita $cita) {
+            if ($cita->wasChanged('estado') && $cita->estado === EstadoCita::Cancelada) {
+                app(AvisosCitas::class)->cancelar($cita);
+            }
+        });
+
         // Tablas del módulo que se sincronizan con el central.
         EntidadesCitas::registrar($sync);
 
@@ -90,13 +105,15 @@ class CitasServiceProvider extends ServiceProvider
         $this->limitesDelPortal();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([GenerarCupos::class, LiberarCupos::class, ClaveQr::class]);
+            $this->commands([GenerarCupos::class, LiberarCupos::class, ClaveQr::class, RecordarCitas::class]);
         }
 
         // Tareas programadas (requieren "php artisan schedule:work" o el Programador de tareas de Windows).
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->command('salud:generar-cupos')->dailyAt('00:30')->withoutOverlapping();
             $schedule->command('salud:liberar-cupos')->everyFiveMinutes()->withoutOverlapping();
+            $schedule->command('salud:recordar-citas')->hourly()
+                ->when(fn () => app(Notificador::class)->activos() !== [])->withoutOverlapping();
         });
 
         $reportes->registrar('citas.indicadores', 'Citas', 'Indicadores de atención', 'Fichas emitidas y atendidas, espera, inasistencias, canales y satisfacción.', 'citas.metricas.index', 'citas.metricas');

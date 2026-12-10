@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\CentroController;
 use App\Http\Controllers\Admin\ServicioController;
 use App\Http\Controllers\Auth\SesionController;
+use App\Http\Controllers\AvisoController;
 use App\Http\Controllers\CentroServicioController;
 use App\Http\Controllers\ConsolidadoController;
 use App\Http\Controllers\ConsultorioController;
@@ -57,6 +58,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Sincronización con el central.
+    Route::get('avisos', AvisoController::class)->name('avisos.index');
     Route::get('sincronizacion', [SincronizacionController::class, 'index'])->name('sincronizacion.index');
     Route::post('sincronizacion', [SincronizacionController::class, 'sincronizar'])->name('sincronizacion.sincronizar');
     Route::post('sincronizacion/conflictos/{conflicto}', [SincronizacionController::class, 'revisar'])->whereNumber('conflicto')->name('sincronizacion.revisar');

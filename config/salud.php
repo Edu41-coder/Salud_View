@@ -60,6 +60,27 @@ return [
     'notificaciones' => array_values(array_filter(array_map('trim', explode(',', (string) env('SALUD_NOTIFICACIONES', ''))))),
 
     /*
+    | Avisos al paciente (Etapa 14): horario en que pueden salir (fuera de él esperan a la
+    | mañana) y datos de cada canal. Ver App\Notificaciones\Notificador y docs/INSTALACION.md.
+    */
+    'avisos' => [
+        'horario' => [env('SALUD_AVISOS_DESDE', '08:00'), env('SALUD_AVISOS_HASTA', '20:00')],
+        'sms' => [
+            'formato' => env('SALUD_SMS_FORMATO', 'android'),   // android (SMS Gateway for Android) o json
+            'url' => env('SALUD_SMS_URL'),
+            'usuario' => env('SALUD_SMS_USUARIO'),
+            'clave' => env('SALUD_SMS_CLAVE'),
+        ],
+        'whatsapp' => [
+            'token' => env('SALUD_WHATSAPP_TOKEN'),
+            'numero_id' => env('SALUD_WHATSAPP_NUMERO_ID'),
+            'plantilla' => env('SALUD_WHATSAPP_PLANTILLA', 'aviso_salud'),
+            'idioma' => env('SALUD_WHATSAPP_IDIOMA', 'es'),
+            'version' => env('SALUD_WHATSAPP_VERSION', 'v21.0'),
+        ],
+    ],
+
+    /*
     | Respaldo diario de la base de datos (php artisan salud:respaldo, programado a las 23:00).
     | La carpeta debe estar fuera de htdocs; mejor en otro disco. La clave cifra los
     | respaldos: sin ella no se pueden restaurar, así que se guarda también fuera del equipo

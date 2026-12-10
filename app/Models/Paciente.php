@@ -31,7 +31,7 @@ class Paciente extends Model
     protected $fillable = [
         'ci', 'ci_complemento', 'ci_expedido', 'sin_documento',
         'nombres', 'apellido_paterno', 'apellido_materno',
-        'fecha_nacimiento', 'sexo', 'celular', 'idioma', 'direccion',
+        'fecha_nacimiento', 'sexo', 'celular', 'acepta_avisos', 'idioma', 'direccion',
         'centro_registro_id',
     ];
 
@@ -40,6 +40,7 @@ class Paciente extends Model
         return [
             'ci_expedido' => Departamento::class,
             'sin_documento' => 'boolean',
+            'acepta_avisos' => 'boolean',
             'fecha_nacimiento' => 'date',
             'sexo' => Sexo::class,
             'idioma' => Idioma::class,

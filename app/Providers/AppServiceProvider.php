@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Notificaciones\Notificador;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\ServiceProvider;
@@ -12,8 +11,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Canales de aviso al paciente: los módulos o paquetes registran los suyos.
-        $this->app->singleton(Notificador::class);
+        //
     }
 
     public function boot(): void

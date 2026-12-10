@@ -59,6 +59,16 @@ Si el centro usa el módulo de farmacia, el administrador también puede entrar 
 
 Son módulos opcionales: el técnico los activa en la configuración. Para que alguien los use, su cuenta tiene que tener el rol **médico** o **enfermería** y estar vinculada a su ficha de **Personal** activa. El odontólogo necesita además la profesión **odontología** en su ficha. Las referencias (enviadas o recibidas) solo las ve el personal de salud: el administrador ve sus cifras en **Reportes**.
 
+## Avisos por SMS o WhatsApp
+
+Si el técnico activó los avisos (ver la [guía de instalación](../INSTALACION.md), sección 5.5), el menú **Avisos** muestra:
+
+- Los **canales** activos y si les falta algún dato.
+- Cuántos avisos salieron, cuántos esperan, cuántos no se pudieron enviar, vencieron o se cancelaron en los últimos 30 días, por tipo.
+- Los últimos avisos con su estado y, si falló, el tipo de error (por ejemplo `http-401`: clave del canal equivocada; `ConnectionException`: el celular de los SMS o internet no responde).
+
+Nunca muestra números ni textos: se borran al enviar. Solo reciben avisos los pacientes que **aceptaron** (casilla en la ficha del paciente). Si muchos avisos quedan «Por enviar», revisa que el celular de los SMS esté encendido, con saldo y en el Wi-Fi, y que las tareas programadas estén corriendo (`salud:verificar`).
+
 ## Seguridad
 
 - No compartas tu contraseña. Cada persona usa su cuenta.
