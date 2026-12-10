@@ -5,6 +5,7 @@ use Modulos\Farmacia\Http\Controllers\InicioController;
 use Modulos\Farmacia\Http\Controllers\InventarioController;
 use Modulos\Farmacia\Http\Controllers\MedicamentoController;
 use Modulos\Farmacia\Http\Controllers\RecetaController;
+use Modulos\Farmacia\Http\Controllers\ReporteController;
 
 /*
 | Rutas web del módulo Farmacia (prefijo /farmacia, nombres farmacia.*, requieren sesión y
@@ -25,5 +26,7 @@ Route::get('existencias/{medicamento}', [InventarioController::class, 'kardex'])
 Route::get('ingresos/nuevo', [InventarioController::class, 'crearIngreso'])->name('ingresos.create');
 Route::post('ingresos', [InventarioController::class, 'guardarIngreso'])->name('ingresos.store');
 Route::post('lotes/{lote}/ajuste', [InventarioController::class, 'ajustar'])->name('lotes.ajustar');
+
+Route::get('reporte', ReporteController::class)->name('reporte');
 
 Route::resource('medicamentos', MedicamentoController::class)->except(['show', 'destroy']);

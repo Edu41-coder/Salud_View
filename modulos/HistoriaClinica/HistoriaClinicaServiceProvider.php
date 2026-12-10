@@ -2,12 +2,14 @@
 
 namespace Modulos\HistoriaClinica;
 
+use App\Enums\Rol;
 use App\Events\CitaAtendida;
 use App\Models\Paciente;
 use App\Models\User;
 use App\Support\AccionesPaciente;
 use App\Support\Diagnostico;
 use App\Support\MenuModulos;
+use App\Support\Reportes;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -35,17 +37,22 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        $this->mergeConfigFrom(__DIR__.'/config/historia.php', 'historia');
+
         $this->app->tag([Cie10Seeder::class], 'salud.seeders-base');
         $this->app->tag([HistoriaDemoSeeder::class], 'salud.seeders-demo');
     }
 
-    public function boot(MenuModulos $menu, AccionesPaciente $acciones): void
+    public function boot(MenuModulos $menu, AccionesPaciente $acciones, Reportes $reportes): void
     {
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'historia');
 
         Gate::policy(Consulta::class, ConsultaPolicy::class);
         Gate::define('historia.acceder', fn (User $user) => ConsultaPolicy::profesional($user) !== null);
+        // Reportes (solo cifras, sin pacientes): profesionales y administrador del centro.
+        Gate::define('historia.reportes', fn (User $user) => ConsultaPolicy::profesional($user) !== null
+            || ($user->centro_id !== null && $user->tieneRol(Rol::AdminCentro)));
 
         Event::listen(CitaAtendida::class, RegistrarAtencion::class);
 
@@ -59,6 +66,10 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
         }
 
         $menu->registrar('historia', 'Historia clínica', 'Consultas con signos vitales, diagnósticos CIE-10 y receta.', 'historia.inicio', 'historia.acceder');
+
+        $reportes->registrar('historia.produccion', 'Consulta externa', 'Producción de consulta externa', 'Consultas nuevas y repetidas por grupo de edad y sexo, por servicio y por profesional.', 'historia.reportes.produccion', 'historia.reportes');
+        $reportes->registrar('historia.morbilidad', 'Consulta externa', 'Morbilidad (CIE-10)', 'Diagnósticos más frecuentes por grupo de edad y sexo.', 'historia.reportes.morbilidad', 'historia.reportes');
+        $reportes->registrar('historia.vigilancia', 'Consulta externa', 'Vigilancia epidemiológica semanal', 'Casos de EDA, IRA, neumonía, dengue y otros eventos por semana epidemiológica.', 'historia.reportes.vigilancia', 'historia.reportes');
 
         // Enlace «Historia clínica» en el consultorio y en la ficha del paciente.
         $acciones->registrar(fn (Paciente $paciente, User $usuario) => Gate::forUser($usuario)->allows('historia.acceder')

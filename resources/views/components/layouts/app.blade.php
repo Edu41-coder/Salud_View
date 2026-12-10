@@ -7,6 +7,7 @@
 @use('App\Models\Personal')
 @use('App\Models\Servicio')
 @use('App\Models\User')
+@use('App\Support\Reportes')
 @php
     $enlace = fn (string $ruta) => request()->routeIs($ruta)
         ? 'rounded-md bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800'
@@ -69,6 +70,9 @@
                 @can('viewAny', Servicio::class)
                     <a href="{{ route('admin.servicios.index') }}" class="{{ $enlace('admin.servicios.*') }}">Catálogo de servicios</a>
                 @endcan
+                @if (app(Reportes::class)->para(auth()->user()))
+                    <a href="{{ route('reportes.index') }}" class="{{ $enlace('reportes.*') }}">Reportes</a>
+                @endif
                 @can('verSincronizacion')
                     <a href="{{ route('sincronizacion.index') }}" class="{{ $enlace('sincronizacion.*') }}">Sincronización</a>
                 @endcan

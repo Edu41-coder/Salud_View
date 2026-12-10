@@ -1,6 +1,6 @@
 # CLAUDE.md — Salud View
 
-Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9).
+Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10).
 
 - Plan por etapas y estado actual: [docs/ETAPAS.md](docs/ETAPAS.md). Antes de empezar una tarea, revisa en qué etapa estamos y no adelantes trabajo de etapas futuras sin pedirlo.
 - Mapa de la base de datos: [docs/MODELO_DATOS.md](docs/MODELO_DATOS.md) (se crea en la Etapa 0). Mantenlo al día cuando cambie una migración.
@@ -146,6 +146,12 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - **Todo cambio de saldo pasa por `Inventario::mover()`** y deja una línea en `far_movimientos` (inmutable) con el saldo del lote. Nunca actualices `far_lotes.cantidad` a mano. Las entregas bloquean los lotes (`lockForUpdate`) y nunca usan lotes vencidos.
 - Escucha `RecetaEmitida`, que trae los medicamentos recetados: Farmacia no lee tablas `hcl_`. Sugiere el medicamento del catálogo por código LINAME o por nombre; quien entrega lo confirma.
 - Catálogo básico en `database/seeders/medicamentos-basico.csv`; `salud:liname archivo.csv` para la lista completa.
+
+### Reportes (Etapa 10)
+
+- **Cada módulo calcula sus reportes** sobre sus propias tablas y los registra en `App\Support\Reportes` (`registrar(clave, grupo, nombre, descripcion, ruta, permiso)`); la página `/reportes` del núcleo lista los que el usuario puede ver.
+- Piezas comunes: `App\Enums\GrupoEtario` (grupos de edad del SNIS, edad a la fecha de la atención), `App\Support\SemanaEpidemiologica` (domingo a sábado), `App\Support\Periodo` (desde/hasta de la consulta, mes en curso por defecto, máximo un año), `App\Support\Csv` (para Excel: `;`, coma decimal, BOM) y el componente `x-periodo`. La descarga es la misma ruta con `?formato=csv`.
+- **Solo cifras:** nunca nombres, documentos ni textos clínicos. Historia Clínica (`ReportesClinicos`, Gate `historia.reportes`: profesionales y `admin_centro`) cuenta solo consultas cerradas; los eventos de vigilancia y sus rangos CIE-10 están en `modulos/HistoriaClinica/config/historia.php`. Farmacia (`ReporteMovimiento`) saca los saldos del kárdex.
 
 ### Portal del paciente (Etapa 6)
 

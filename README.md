@@ -2,7 +2,7 @@
 
 Sistema modular de gestión para centros de salud públicos de Bolivia (1er y 2do nivel).
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Segundo módulo: **Historia Clínica** (consulta con signos vitales, CIE-10 y receta). Tercero: **Farmacia** (entrega de recetas por lote, kárdex y alertas de stock y vencimiento).
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Segundo módulo: **Historia Clínica** (consulta con signos vitales, CIE-10 y receta). Tercero: **Farmacia** (entrega de recetas por lote, kárdex y alertas de stock y vencimiento). Además, **reportes para el SNIS**: producción de consulta externa, morbilidad CIE-10, vigilancia epidemiológica semanal y movimiento de medicamentos, solo con cifras y exportables a Excel.
 
 > Estado: en desarrollo. Etapas 0 (fundamentos) y 1 (núcleo y catálogos) terminadas. Plan completo en [docs/ETAPAS.md](docs/ETAPAS.md).
 

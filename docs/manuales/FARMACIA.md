@@ -39,6 +39,17 @@ No se aceptan lotes ya vencidos. Si falta un medicamento en la lista, agrégalo 
 - **Por vencer** (próximos 90 días): entregar esos lotes primero o avisar para redistribuirlos.
 - **Vencidos, por dar de baja**: retíralos del estante y regístralos como baja.
 
+## Movimiento mensual
+
+**Farmacia → Movimiento mensual** (también en **Reportes**) arma el informe del mes a partir del kárdex:
+
+- Por medicamento: **saldo inicial**, **ingresos**, **entregas**, **ajustes**, **bajas** y **saldo final**.
+- **CPM** (consumo promedio mensual) y **meses de existencia**: cuántos meses alcanza el saldo con ese consumo. Menos de un mes aparece en rojo: hay que pedir.
+- Recetas recibidas en el periodo y en qué estado quedaron.
+- **Demanda insatisfecha:** lo recetado que no se entregó (recetas cerradas sin completar) o que sigue pendiente. Sirve para justificar el pedido.
+
+Elige el periodo (por defecto, el mes en curso; «Mes anterior» para el informe cerrado) y usa **Descargar para Excel (CSV)**. El saldo final del informe siempre cuadra con el kárdex: si no coincide con el conteo físico, registra un **ajuste**.
+
 ## Recuerda
 
 - Cada entrega queda con tu nombre: usa siempre tu propia cuenta y **Salir** al terminar.

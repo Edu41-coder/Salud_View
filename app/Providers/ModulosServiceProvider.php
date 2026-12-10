@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Support\AccionesPaciente;
 use App\Support\MenuModulos;
+use App\Support\Reportes;
 use App\Support\Salud;
 use Illuminate\Support\ServiceProvider;
 
@@ -21,6 +22,7 @@ class ModulosServiceProvider extends ServiceProvider
 
         $this->app->singleton(MenuModulos::class);
         $this->app->singleton(AccionesPaciente::class);
+        $this->app->singleton(Reportes::class);
 
         foreach (Salud::proveedoresDeModulos() as $proveedor) {
             $this->app->register($proveedor);

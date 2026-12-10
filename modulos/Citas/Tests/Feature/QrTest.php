@@ -58,7 +58,7 @@ class QrTest extends TestCase
         app(GeneradorCupos::class)->generar($this->centro, today(), 8);
 
         $this->admision = $this->usuarioCon(Rol::Admision, $this->centro);
-        $this->paciente = Paciente::factory()->create(['ci' => '7845123', 'ci_complemento' => '1B']);
+        $this->paciente = Paciente::factory()->create(['ci' => '7845123', 'ci_complemento' => '1B', 'apellido_paterno' => 'Huarachi']);
     }
 
     private function reservar(?string $fecha = null, ?Paciente $paciente = null): Cita

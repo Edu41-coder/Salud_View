@@ -33,6 +33,16 @@ Al pulsar **Finalizar atención** en el consultorio, la consulta queda vinculada
 - Cada vez que alguien abre una historia, una consulta o imprime una receta, queda anotado en la bitácora (quién y cuándo, sin el contenido).
 - La historia queda en el servidor del centro: no se envía al servidor central.
 
+## Reportes para el SNIS
+
+En el menú **Reportes** (los ven los profesionales y el administrador del centro, solo con cifras):
+
+- **Producción de consulta externa:** consultas **nuevas** (la primera del año del paciente en el centro) y **repetidas**, por grupo de edad y sexo, por servicio y por profesional.
+- **Morbilidad (CIE-10):** los diagnósticos más frecuentes por grupo de edad. Por defecto cuenta el diagnóstico **principal** de cada consulta; con «Incluir diagnósticos secundarios», todos.
+- **Vigilancia epidemiológica semanal:** casos de EDA, IRA, neumonía, dengue, Chagas, tuberculosis y otros eventos en la semana epidemiológica (domingo a sábado). Por defecto muestra la semana pasada, que es la que se notifica.
+
+Solo cuentan las consultas **cerradas**: cierra los borradores antes de sacar el informe. La edad se calcula a la fecha de la consulta. **Descargar para Excel (CSV)** baja el detalle completo para copiarlo al formulario del SNIS.
+
 ## Recuerda
 
 - Cierra **Salir** al terminar: la historia clínica es el dato más sensible del sistema.

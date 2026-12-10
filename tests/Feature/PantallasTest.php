@@ -172,6 +172,35 @@ class PantallasTest extends TestCase
         }
     }
 
+    public function test_pantallas_de_los_reportes(): void
+    {
+        $clinicos = [
+            route('historia.reportes.produccion'), route('historia.reportes.produccion', ['desde' => today()->subMonth()->startOfMonth()->toDateString(), 'hasta' => today()->toDateString()]),
+            route('historia.reportes.morbilidad'), route('historia.reportes.morbilidad', ['todos' => 1]),
+            route('historia.reportes.vigilancia'), route('historia.reportes.vigilancia', ['semana' => '2026-01']),
+        ];
+        $porUsuario = [
+            'dra.mamani' => $clinicos,
+            'admin.centro' => [...$clinicos, route('farmacia.reporte'), route('citas.metricas.index')],
+            'farmacia' => [route('farmacia.reporte'), route('farmacia.reporte', ['desde' => '2026-01-01', 'hasta' => '2026-12-31'])],
+        ];
+
+        foreach ($porUsuario as $usuario => $urls) {
+            $this->actingAs(User::where('usuario', $usuario)->sole());
+            $this->get(route('inicio'))->assertOk()->assertSee(route('reportes.index'));
+            $this->get(route('reportes.index'))->assertOk();
+
+            foreach ($urls as $url) {
+                $this->get($url)->assertOk();
+            }
+        }
+
+        // La morbilidad de demostración tiene cifras.
+        $this->actingAs(User::where('usuario', 'dra.mamani')->sole())
+            ->get(route('historia.reportes.morbilidad', ['desde' => today()->subDays(45)->toDateString(), 'hasta' => today()->toDateString()]))
+            ->assertSee('A09');
+    }
+
     public function test_el_menu_muestra_solo_lo_que_cada_rol_puede_usar(): void
     {
         $this->actingAs(User::where('usuario', 'ventanilla')->sole())

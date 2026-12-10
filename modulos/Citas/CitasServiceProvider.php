@@ -7,6 +7,7 @@ use App\Http\Middleware\SoloCentral;
 use App\Models\User;
 use App\Support\Diagnostico;
 use App\Support\MenuModulos;
+use App\Support\Reportes;
 use App\Support\Salud;
 use App\Sync\RegistroSync;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -51,7 +52,7 @@ class CitasServiceProvider extends ServiceProvider
         $this->app->tag([HorariosDemoSeeder::class, CitasDemoSeeder::class], 'salud.seeders-demo');
     }
 
-    public function boot(MenuModulos $menu, RegistroSync $sync): void
+    public function boot(MenuModulos $menu, RegistroSync $sync, Reportes $reportes): void
     {
         // Tablas del módulo que se sincronizan con el central.
         EntidadesCitas::registrar($sync);
@@ -97,6 +98,8 @@ class CitasServiceProvider extends ServiceProvider
             $schedule->command('salud:generar-cupos')->dailyAt('00:30')->withoutOverlapping();
             $schedule->command('salud:liberar-cupos')->everyFiveMinutes()->withoutOverlapping();
         });
+
+        $reportes->registrar('citas.indicadores', 'Citas', 'Indicadores de atención', 'Fichas emitidas y atendidas, espera, inasistencias, canales y satisfacción.', 'citas.metricas.index', 'citas.metricas');
 
         $menu->registrar('citas', 'Citas', 'Ventanilla, citas con QR, consultorio, pantalla de turnos y agenda.', 'citas.inicio');
     }

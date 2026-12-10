@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modulos\HistoriaClinica\Http\Controllers\Cie10Controller;
 use Modulos\HistoriaClinica\Http\Controllers\ConsultaController;
 use Modulos\HistoriaClinica\Http\Controllers\HistoriaController;
+use Modulos\HistoriaClinica\Http\Controllers\ReporteController;
 
 /*
 | Rutas web del módulo Historia Clínica (prefijo /historia, nombres historia.*, requieren sesión).
@@ -23,3 +24,10 @@ Route::post('consultas/{consulta}/aclaraciones', [ConsultaController::class, 'ac
 Route::get('consultas/{consulta}/receta', [ConsultaController::class, 'receta'])->name('consultas.receta');
 
 Route::get('cie10', Cie10Controller::class)->middleware('throttle:120,1')->name('cie10');
+
+// Reportes para el SNIS (Etapa 10): profesionales y administrador del centro.
+Route::middleware('can:historia.reportes')->prefix('reportes')->name('reportes.')->group(function () {
+    Route::get('produccion', [ReporteController::class, 'produccion'])->name('produccion');
+    Route::get('morbilidad', [ReporteController::class, 'morbilidad'])->name('morbilidad');
+    Route::get('vigilancia', [ReporteController::class, 'vigilancia'])->name('vigilancia');
+});

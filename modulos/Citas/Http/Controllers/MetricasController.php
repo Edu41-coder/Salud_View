@@ -5,6 +5,7 @@ namespace Modulos\Citas\Http\Controllers;
 use App\Enums\Rol;
 use App\Http\Controllers\Controller;
 use App\Models\Centro;
+use App\Support\Csv;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -46,19 +47,13 @@ class MetricasController extends Controller
         ];
         $nombre = 'metricas-'.$centro->codigo.'-'.$desde->toDateString().'-a-'.$hasta->toDateString().'.csv';
 
-        return response()->streamDownload(function () use ($datos, $columnas) {
-            $salida = fopen('php://output', 'w');
-            fwrite($salida, "\u{FEFF}"); // BOM: Excel reconoce los acentos
-            // Punto y coma y coma decimal: la configuración regional de Bolivia en Excel.
-            $fila = fn (array $valores) => fputcsv($salida, array_map(fn ($v) => is_float($v) ? str_replace('.', ',', (string) $v) : $v, $valores), ';');
+        $filas = [array_values($columnas)];
+        foreach ($datos['dias'] as $dia) {
+            $filas[] = array_map(fn ($clave) => $dia[$clave], array_keys($columnas));
+        }
+        $filas[] = array_map(fn ($clave) => $clave === 'fecha' ? 'Total' : $datos['total'][$clave], array_keys($columnas));
 
-            $fila(array_values($columnas));
-            foreach ($datos['dias'] as $dia) {
-                $fila(array_map(fn ($clave) => $dia[$clave], array_keys($columnas)));
-            }
-            $fila(array_map(fn ($clave) => $clave === 'fecha' ? 'Total' : $datos['total'][$clave], array_keys($columnas)));
-            fclose($salida);
-        }, $nombre, ['Content-Type' => 'text/csv; charset=utf-8']);
+        return Csv::descargar($nombre, $filas);
     }
 
     /**

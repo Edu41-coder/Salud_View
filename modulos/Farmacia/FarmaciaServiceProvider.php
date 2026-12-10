@@ -7,6 +7,7 @@ use App\Events\RecetaEmitida;
 use App\Models\User;
 use App\Support\Diagnostico;
 use App\Support\MenuModulos;
+use App\Support\Reportes;
 use App\Support\Salud;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -34,7 +35,7 @@ class FarmaciaServiceProvider extends ServiceProvider
         $this->app->tag([FarmaciaDemoSeeder::class], 'salud.seeders-demo');
     }
 
-    public function boot(MenuModulos $menu): void
+    public function boot(MenuModulos $menu, Reportes $reportes): void
     {
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'farmacia');
@@ -54,6 +55,8 @@ class FarmaciaServiceProvider extends ServiceProvider
         }
 
         $menu->registrar('farmacia', 'Farmacia', 'Recetas por entregar, existencias por lote y vencimiento, ingresos y kárdex.', 'farmacia.inicio', 'farmacia.operar');
+
+        $reportes->registrar('farmacia.movimiento', 'Farmacia', 'Movimiento de medicamentos', 'Saldo inicial, ingresos, entregas, bajas y saldo final por medicamento, con consumo promedio y demanda insatisfecha.', 'farmacia.reporte', 'farmacia.operar');
 
         // Revisión de la instalación: lotes vencidos que siguen en el inventario.
         $this->callAfterResolving(Diagnostico::class, fn (Diagnostico $diagnostico) => $diagnostico->registrar(function () {

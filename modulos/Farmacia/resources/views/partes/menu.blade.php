@@ -9,6 +9,7 @@
         'farmacia.recetas.index' => ['farmacia.recetas.*', 'Recetas'],
         'farmacia.existencias.index' => ['farmacia.existencias.*', 'Existencias'],
         'farmacia.ingresos.create' => ['farmacia.ingresos.*', 'Ingreso de medicamentos'],
+        'farmacia.reporte' => ['farmacia.reporte', 'Movimiento mensual'],
         'farmacia.medicamentos.index' => ['farmacia.medicamentos.*', 'Catálogo'],
     ] as $ruta => [$activa, $texto])
         <a href="{{ route($ruta) }}" class="-mb-px border-b-2 px-1 pb-2 {{ $pestana($activa) }}">{{ $texto }}</a>

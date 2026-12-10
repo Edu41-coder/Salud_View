@@ -1,9 +1,9 @@
 # Etapas de desarrollo — Salud View
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9).
-Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las etapas 4 a 6 agregan los canales en línea, la 7 prepara el piloto y las 8 y 9 suman los módulos de historia clínica y farmacia.
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10).
+Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las etapas 4 a 6 agregan los canales en línea, la 7 prepara el piloto las 8 y 9 suman los módulos de historia clínica y farmacia, y la 10 saca de ellos los reportes para el SNIS.
 
-**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia) están hechos y probados (175 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final. La Etapa 10 todavía no está definida: ver «Próximos pasos posibles».
+**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia) y sus reportes para el SNIS están hechos y probados (192 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final. La Etapa 11 todavía no está definida: ver «Próximos pasos posibles».
 
 Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 
@@ -19,6 +19,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 7 | Piloto municipal | Instalado en un centro real con métricas | 🟨 |
 | 8 | Historia Clínica | Consulta con signos vitales, CIE-10 y receta, ligada a la cita atendida | ✅ |
 | 9 | Farmacia | Receta de la consulta entregada por lote (FEFO), con kárdex y alertas | ✅ |
+| 10 | Reportes SNIS | Producción, morbilidad CIE-10, vigilancia semanal y movimiento de medicamentos, en pantalla y CSV | ✅ |
 
 ## Tablas que agrega cada etapa
 
@@ -35,6 +36,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 8 | Historia Clínica | `hcl_cie10`, `hcl_consultas`, `hcl_diagnosticos`, `hcl_recetas`, `hcl_receta_items`, `hcl_antecedentes`, `hcl_aclaraciones` |
 | 9 | Núcleo | rol `farmacia` (migración para instalaciones en uso) |
 | 9 | Farmacia | `far_medicamentos`, `far_lotes`, `far_movimientos`, `far_recetas`, `far_receta_items`, `far_dispensaciones` |
+| 10 | — | Ninguna: los reportes salen de las tablas que ya existen |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -355,6 +357,40 @@ Pendiente:
 
 ---
 
+## Etapa 10 — Reportes para el SNIS ✅
+
+**Objetivo:** que el centro saque de Salud View los informes que hoy arma a mano para el SNIS, la red de salud y el municipio, sin exponer datos de pacientes. Es lo que más pesa al venderlo a municipios y SEDES.
+
+**Resultado (2026-12-09):** 192 pruebas pasando (16 nuevas: semana epidemiológica y grupos de edad, reportes clínicos y movimiento de medicamentos, más las pantallas en `PantallasTest`).
+
+Hecho:
+
+- **Núcleo:** registro `App\Support\Reportes` (cada módulo registra los suyos con la habilidad del Gate que hace falta) y página **Reportes** en el menú, que muestra solo los que el usuario puede ver. Piezas comunes: `App\Enums\GrupoEtario` (grupos de edad del SNIS, edad a la fecha de la atención), `App\Support\SemanaEpidemiologica` (domingo a sábado; la semana 1 contiene el 4 de enero), `App\Support\Periodo` (por defecto el mes en curso, máximo un año), `App\Support\Csv` (punto y coma, coma decimal, BOM, sin fórmulas) y el componente `x-periodo`. Los indicadores de Citas también aparecen en la página.
+- **Historia Clínica** (`Services/ReportesClinicos`, Gate `historia.reportes`: profesionales y administrador del centro):
+  - **Producción de consulta externa:** nuevas (primera del año en el centro) y repetidas por grupo de edad y sexo, por servicio y por profesional.
+  - **Morbilidad CIE-10:** diagnósticos de más a menos frecuentes por grupo de edad y sexo; solo el principal o también los secundarios. En pantalla los 20 primeros; el CSV, todos.
+  - **Vigilancia epidemiológica semanal:** EDA, IRA, neumonía, dengue, Chagas, malaria, tuberculosis y otros eventos, con sus rangos CIE-10 en `modulos/HistoriaClinica/config/historia.php`. Una consulta con dos códigos del mismo evento cuenta una vez.
+  - Solo cuentan consultas **cerradas** (ni borradores ni descartadas). Nunca leen los textos clínicos ni nombres de pacientes.
+- **Farmacia** (`Services/ReporteMovimiento`, pestaña «Movimiento mensual»): saldo inicial, ingresos, entregas, ajustes, bajas y saldo final por medicamento, sacados del kárdex; consumo promedio mensual y meses de existencia; recetas del periodo por estado y origen; **demanda insatisfecha** (lo no entregado en recetas cerradas y lo pendiente).
+- Los CSV de Citas usan ahora el mismo `Csv`. Datos de demostración con consultas breves para que los reportes tengan cifras.
+- Manuales de historia clínica, farmacia y administrador con la sección de reportes.
+
+Decisiones:
+
+- **Cada módulo calcula sus reportes** sobre sus propias tablas; el núcleo solo los lista. Así se respeta que ningún módulo lea tablas de otro.
+- **Solo cifras.** El administrador del centro ve los reportes clínicos (cifras agregadas), pero sigue sin ver la historia clínica.
+- **Sin tablas nuevas:** todo sale de lo que ya se registra; no hay que migrar nada.
+- **Grupos de edad y eventos de vigilancia en un solo lugar** (`GrupoEtario` y la configuración del módulo), para ajustarlos al formulario vigente sin tocar la lógica.
+
+Pendiente:
+
+- [ ] Revisar con el estadístico de la red del piloto los grupos de edad, la lista de eventos de vigilancia y el formato de los formularios vigentes del SNIS (301, 302) y del informe de movimiento de medicamentos.
+- [ ] Imprimir los reportes en el formato del formulario oficial (hoy: pantalla y CSV).
+- [ ] Prestaciones del SUS y de los programas (control prenatal, vacunas, crecimiento) cuando la historia clínica los registre.
+- [ ] Reportes consolidados de varios centros en el central (requiere sincronizar cifras, ver próximos pasos).
+
+---
+
 ## Módulos y próximos pasos posibles
 
 Cada módulo vive en `modulos/`, se activa por centro (`SALUD_MODULOS`) y se puede vender por separado (implementación, capacitación y soporte). Los tres se comunican solo por eventos del núcleo:
@@ -370,11 +406,11 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 | Citas (`cit_`) | ✅ Completo; piloto en campo pendiente | 1–7 |
 | Historia Clínica (`hcl_`) | ✅ Primera versión | 8 |
 | Farmacia (`far_`) | ✅ Primera versión | 9 |
+| Reportes SNIS (en cada módulo) | ✅ Primera versión | 10 |
 
-Próximos pasos posibles (para elegir la Etapa 10):
+Próximos pasos posibles (para elegir la Etapa 11):
 
-- **Reportes SNIS y morbilidad:** enfermedades más frecuentes, consultas nuevas y repetidas por edad y sexo, movimiento de medicamentos; sin nombres. Útil para vender a municipios y SEDES.
-- **Consolidado municipal en el central:** existencias y consumo de farmacia y cifras de atención de todos los centros (sincronizando solo datos sin pacientes).
+- **Consolidado municipal en el central:** existencias y consumo de farmacia y cifras de atención de todos los centros (sincronizando solo cifras, sin pacientes), con los reportes de la Etapa 10 sumados por municipio.
 - **Historia Clínica v2:** preconsulta de enfermería, control prenatal, crecimiento del niño, odontograma; referencia y contrarreferencia entre centros.
 - **Avisos por SMS o WhatsApp** (necesita elegir proveedor), reserva por promotor de salud e interfaz en quechua, aymara y guaraní.
 
@@ -390,6 +426,7 @@ Próximos pasos posibles (para elegir la Etapa 10):
 | Comunicación entre módulos | Solo por eventos y registros del núcleo (`CitaAtendida`, `RecetaEmitida`, `AccionesPaciente`, `MenuModulos`); ningún módulo lee tablas de otro |
 | Historia clínica | Queda en el centro, cifrada con `APP_KEY`; no se sincroniza con el central (Etapa 8) |
 | Farmacia | Sin precios ni cobros (SUS); entrega FEFO; kárdex de solo inserción (Etapa 9) |
+| Reportes | Solo cifras; cada módulo calcula los suyos y el núcleo los lista (Etapa 10) |
 | Roles | Un rol nuevo (p. ej. `farmacia`) se agrega al enum del núcleo y lo crea una migración en las instalaciones en uso |
 
 ## Decisiones pendientes
