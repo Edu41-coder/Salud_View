@@ -41,7 +41,13 @@ erDiagram
     hcl_consultas ||--o| hcl_recetas : emite
     hcl_recetas ||--o{ hcl_receta_items : contiene
     hcl_consultas ||--o{ hcl_aclaraciones : "se aclara con"
-    hcl_recetas ||--o{ far_dispensaciones : "RecetaEmitida (futuro)"
+    hcl_recetas ||--o| far_recetas : "RecetaEmitida"
+    pacientes ||--o{ far_recetas : recibe
+    far_recetas ||--o{ far_receta_items : contiene
+    far_recetas ||--o{ far_dispensaciones : "se entrega en"
+    far_medicamentos ||--o{ far_lotes : "en existencia"
+    far_lotes ||--o{ far_movimientos : "kárdex"
+    far_dispensaciones ||--o{ far_movimientos : "sale de"
 ```
 
 ---
@@ -397,15 +403,63 @@ Auditoría: crear y editar consultas, antecedentes y aclaraciones (solo nombres 
 
 ---
 
-## Módulos futuros (esbozo, sin fecha)
+## Módulo Farmacia (`modulos/Farmacia/`, prefijo `far_`) — Etapa 9
 
-Se documentan ahora para que el núcleo ya los contemple. El detalle se define cuando se planifique cada módulo.
+Ninguna tabla se sincroniza todavía (sin 🔄). Ids UUID v7.
 
-### Farmacia (`far_`)
+### `far_medicamentos`
+Catálogo según la LINAME. Básico de fábrica (`MedicamentosSeeder`); la lista completa con `php artisan salud:liname archivo.csv`. No se borra: se desactiva.
 
-| Tabla | Contenido |
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| codigo_liname | varchar(20) | Nullable, único |
+| nombre_generico | varchar(120) | Único junto con concentración y forma |
+| concentracion, forma_farmaceutica | varchar(60) | Vacío si no aplica |
+| unidad | varchar(30) | Unidad de entrega: comprimido, frasco, ampolla… |
+| stock_minimo | int | 0 = sin alerta |
+| activo | boolean | |
+| created_at, updated_at | timestamp | |
+
+### `far_lotes`
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros |
+| medicamento_id | uuid | FK → far_medicamentos |
+| numero | varchar(40) | En mayúsculas. Único con centro, medicamento y vencimiento |
+| vencimiento | date | Un lote vencido nunca se entrega |
+| cantidad | int | Saldo actual; solo lo cambia `Inventario` |
+| created_at, updated_at | timestamp | |
+
+### `far_movimientos`
+Kárdex: solo inserción (el modelo impide editar y borrar).
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id, medicamento_id, lote_id | uuid | FK |
+| tipo | varchar(15) | `ingreso`, `dispensacion`, `ajuste`, `baja` |
+| cantidad | int | Con signo: + entra, − sale |
+| saldo_lote | int | Saldo del lote después del movimiento |
+| motivo | varchar(200) | Nullable. Documento del ingreso o motivo del ajuste o la baja |
+| dispensacion_id, receta_item_id | uuid | Nullable. En las entregas |
+| user_id | bigint | FK → users. Nullable (datos iniciales) |
+| created_at | timestamp | |
+
+### `far_recetas`, `far_receta_items` y `far_dispensaciones`
+
+| Tabla | Columnas |
 |---|---|
-| `far_medicamentos` | Catálogo LINAME: código, nombre genérico, forma farmacéutica, concentración |
-| `far_lotes` 🔄 | `centro_id`, medicamento, número de lote, vencimiento, cantidad |
-| `far_movimientos` 🔄 | ingresos (p. ej. desde la CEASS), salidas, ajustes, bajas por vencimiento |
-| `far_dispensaciones` 🔄 | `receta_id`, lote, cantidad entregada, quién entregó |
+| `far_recetas` | id, centro_id, paciente_id (FK), origen (`historia`, `papel`), receta_origen_id (uuid de `hcl_recetas`, único, **sin llave foránea**), prescriptor_id (FK → personal, nullable), prescriptor_nombre (receta en papel), emitida_en, estado (`pendiente`, `parcial`, `completa`, `cerrada`), cerrada_en, timestamps |
+| `far_receta_items` | id, receta_id, orden, medicamento_texto (como lo escribió quien recetó), medicamento_id (FK, nullable: lo confirma farmacia), cantidad_prescrita (nullable), cantidad_entregada, indicaciones 🔒, timestamps |
+| `far_dispensaciones` | id, receta_id, user_id, created_at. Sus lotes y cantidades están en `far_movimientos` |
+
+Auditoría: catálogo y cambios de estado de las recetas (nombres de campos) y `ver` al abrir una receta.
+
+---
+
+## Módulos futuros
+
+Por definir (reportes SNIS, notificaciones, interfaz en idiomas originarios). Ver `docs/ETAPAS.md`.

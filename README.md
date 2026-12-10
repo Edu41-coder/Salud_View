@@ -2,7 +2,7 @@
 
 Sistema modular de gestión para centros de salud públicos de Bolivia (1er y 2do nivel).
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Segundo módulo: **Historia Clínica** (consulta con signos vitales, CIE-10 y receta). Previsto: Farmacia.
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Segundo módulo: **Historia Clínica** (consulta con signos vitales, CIE-10 y receta). Tercero: **Farmacia** (entrega de recetas por lote, kárdex y alertas de stock y vencimiento).
 
 > Estado: en desarrollo. Etapas 0 (fundamentos) y 1 (núcleo y catálogos) terminadas. Plan completo en [docs/ETAPAS.md](docs/ETAPAS.md).
 
@@ -61,7 +61,8 @@ En el archivo `.env`:
 |---|---|---|
 | `SALUD_MODO` | `central` / `local` | `central`: servidor en la nube. `local`: servidor dentro del centro de salud |
 | `SALUD_CENTRO` | p. ej. `CS-045` | Código del centro (obligatorio en modo local) |
-| `SALUD_MODULOS` | p. ej. `citas,historia` | Módulos activos, separados por comas (`citas`, `historia`) |
+| `SALUD_MODULOS` | p. ej. `citas,historia,farmacia` | Módulos activos, separados por comas (`citas`, `historia`, `farmacia`) |
+| `SALUD_FARMACIA_DIAS_ALERTA` | `90` | Días antes del vencimiento en que un lote aparece «por vencer» |
 | `SALUD_QR_KEY` | `base64:…` | Clave con la que el centro firma y valida los QR. Se genera con `php artisan salud:qr-clave`. Nunca se sube a Git |
 | `SALUD_QR_KEY_ANTERIOR` | `base64:…` | Clave anterior tras una rotación: sigue validando los QR ya entregados |
 | `SALUD_RED_CLAVE` | `base64:…` | Igual en toda la red (central y centros): deriva el id de los pacientes con CI para que no se dupliquen. Nunca se sube a Git |
@@ -77,7 +78,7 @@ En el archivo `.env`:
 
 ```
 app/        Núcleo compartido (pacientes, centros, personal, usuarios, sincronización)
-modulos/    Módulos activables por centro (Citas, HistoriaClinica; luego Farmacia)
+modulos/    Módulos activables por centro (Citas, HistoriaClinica, Farmacia)
 docs/       Etapas de desarrollo y modelo de datos
 ```
 

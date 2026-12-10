@@ -1,0 +1,43 @@
+codigo;nombre_generico;concentracion;forma_farmaceutica;unidad
+;Paracetamol;500 mg;comprimido;comprimido
+;Paracetamol;120 mg/5 mL;jarabe;frasco
+;Ibuprofeno;400 mg;comprimido;comprimido
+;Ibuprofeno;100 mg/5 mL;suspensión oral;frasco
+;Amoxicilina;500 mg;cápsula;cápsula
+;Amoxicilina;250 mg/5 mL;polvo para suspensión oral;frasco
+;Cotrimoxazol (sulfametoxazol + trimetoprima);800 mg + 160 mg;comprimido;comprimido
+;Cotrimoxazol (sulfametoxazol + trimetoprima);200 mg + 40 mg/5 mL;suspensión oral;frasco
+;Nitrofurantoína;100 mg;cápsula;cápsula
+;Azitromicina;500 mg;comprimido;comprimido
+;Ciprofloxacina;500 mg;comprimido;comprimido
+;Metronidazol;500 mg;comprimido;comprimido
+;Albendazol;400 mg;comprimido;comprimido
+;Albendazol;200 mg/5 mL;suspensión oral;frasco
+;Mebendazol;100 mg;comprimido;comprimido
+;Sales de rehidratación oral;27,9 g;polvo para solución oral;sobre
+;Sulfato de zinc;20 mg;comprimido dispersable;comprimido
+;Sulfato ferroso;200 mg;comprimido;comprimido
+;Ácido fólico;5 mg;comprimido;comprimido
+;Enalapril;10 mg;comprimido;comprimido
+;Losartán;50 mg;comprimido;comprimido
+;Hidroclorotiazida;25 mg;comprimido;comprimido
+;Amlodipino;5 mg;comprimido;comprimido
+;Metformina;850 mg;comprimido;comprimido
+;Glibenclamida;5 mg;comprimido;comprimido
+;Omeprazol;20 mg;cápsula;cápsula
+;Ranitidina;150 mg;comprimido;comprimido
+;Clorfenamina;4 mg;comprimido;comprimido
+;Loratadina;10 mg;comprimido;comprimido
+;Salbutamol;100 mcg/dosis;aerosol para inhalación;frasco
+;Prednisona;5 mg;comprimido;comprimido
+;Diclofenaco;75 mg/3 mL;solución inyectable;ampolla
+;Metoclopramida;10 mg;comprimido;comprimido
+;Butilbromuro de hioscina;10 mg;comprimido;comprimido
+;Clotrimazol;1 %;crema;tubo
+;Nistatina;100 000 UI/mL;suspensión oral;frasco
+;Permetrina;5 %;crema;tubo
+;Fluconazol;150 mg;cápsula;cápsula
+;Levonorgestrel + etinilestradiol;0,15 mg + 0,03 mg;comprimido;blíster
+;Medroxiprogesterona;150 mg/mL;suspensión inyectable;ampolla
+;Vitamina A;200 000 UI;cápsula;cápsula
+;Cloruro de sodio;0,9 %;solución inyectable 1000 mL;frasco

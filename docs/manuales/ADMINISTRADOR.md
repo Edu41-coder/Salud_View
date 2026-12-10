@@ -15,7 +15,7 @@ En este orden:
    - **Prioridad:** reservados para emergencias y atención preferente.
 
    Desde la hora de corte (07:00), los cupos en línea de hoy que nadie reservó pasan a la ventanilla.
-5. **Usuarios:** crea una cuenta por persona (nunca cuentas compartidas) con su rol: ventanilla (admisión), médico (vinculado a su ficha de personal) o pantalla (TV y encuesta). Para usar la **historia clínica**, el profesional necesita el rol médico **y** la cuenta vinculada a su ficha de personal activa.
+5. **Usuarios:** crea una cuenta por persona (nunca cuentas compartidas) con su rol: ventanilla (admisión), médico (vinculado a su ficha de personal) pantalla (TV y encuesta) o farmacia (entrega de recetas e inventario). Para usar la **historia clínica**, el profesional necesita el rol médico **y** la cuenta vinculada a su ficha de personal activa.
 6. **Citas → Agenda del día:** comprueba que haya cupos. La agenda se genera sola cada noche para los próximos 14 días; si cambiaste horarios, puedes pulsar **Generar agenda**.
 
 ## En el día a día
@@ -37,6 +37,10 @@ En este orden:
 **Descargar para Excel (CSV)** baja la tabla por día para el informe. Solo contiene cifras, ningún dato de pacientes.
 
 La **encuesta de satisfacción** se abre en una tablet de la sala de espera (Citas → Encuesta de satisfacción, con una cuenta de rol pantalla). Es anónima: un toque por persona.
+
+## Farmacia
+
+Si el centro usa el módulo de farmacia, el administrador también puede entrar a **Farmacia** (ver el [manual de farmacia](FARMACIA.md)). Al empezar: revisa el **Catálogo**, fija el **stock mínimo** de los medicamentos que más se usan y registra el saldo inicial con un **Ingreso de medicamentos** (documento: «Inventario inicial»).
 
 ## Seguridad
 

@@ -121,7 +121,7 @@ Como es el primer (y único) VirtualHost, responde a cualquier dirección: desde
 
    SALUD_MODO=local
    SALUD_CENTRO=CS-045          # código que el central le dio a este centro
-   SALUD_MODULOS=citas,historia  # historia = historia clínica (opcional)
+   SALUD_MODULOS=citas,historia,farmacia  # historia y farmacia son opcionales
 
    SALUD_RED_CLAVE=             # la entrega el central: igual en toda la red
    SALUD_SYNC_URL=              # https://… del servidor central (vacío = sin sincronización)
@@ -163,7 +163,17 @@ php artisan salud:cie10 C:\instalacion\cie10.csv
 
 Acepta `;`, `,` o tabulador, con o sin encabezado, en UTF-8 o como lo guarda Excel, y códigos con o sin punto. Se puede repetir para actualizarlo: agrega y corrige, nunca borra.
 
-### 3.7 Primera cuenta
+### 3.7 Catálogo de medicamentos (si se usa la farmacia)
+
+Viene un catálogo básico (unos 40 medicamentos del primer nivel, sin código). Para cargar la LINAME completa, prepara un CSV con las columnas `codigo;nombre_generico;concentracion;forma_farmaceutica;unidad`:
+
+```bat
+php artisan salud:liname C:\instalacion\liname.csv
+```
+
+Un medicamento que ya está (mismo código, o mismo nombre, concentración y forma) se actualiza; nunca se borra ninguno. Después, el responsable de farmacia registra el saldo inicial con un ingreso.
+
+### 3.8 Primera cuenta
 
 ```bat
 php artisan salud:usuario director.cs045 --nombre="Nombre del Director" --rol=admin_centro
@@ -171,7 +181,7 @@ php artisan salud:usuario director.cs045 --nombre="Nombre del Director" --rol=ad
 
 Pide la contraseña dos veces (no se ve al escribir). Con esa cuenta el director crea las demás desde **Usuarios** (ventanilla, médicos, pantalla).
 
-### 3.8 Optimizar
+### 3.9 Optimizar
 
 ```bat
 php artisan optimize
@@ -304,7 +314,7 @@ Lista de comprobación con el personal:
 2. `php artisan salud:respaldo` (respaldo previo).
 3. `php artisan down` (muestra «en mantenimiento»).
 4. Reemplaza los archivos de `C:\SaludView` con los del paquete nuevo, **sin borrar** `.env` ni `storage\`.
-5. `php artisan migrate --force` y `php artisan optimize`.
+5. `php artisan migrate --force` y `php artisan optimize` (las migraciones también agregan los roles nuevos, como `farmacia`).
 6. `php artisan up` y `php artisan salud:verificar`.
 
 ---

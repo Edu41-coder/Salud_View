@@ -1,6 +1,6 @@
 # CLAUDE.md — Salud View
 
-Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Futuro: **Farmacia**.
+Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9).
 
 - Plan por etapas y estado actual: [docs/ETAPAS.md](docs/ETAPAS.md). Antes de empezar una tarea, revisa en qué etapa estamos y no adelantes trabajo de etapas futuras sin pedirlo.
 - Mapa de la base de datos: [docs/MODELO_DATOS.md](docs/MODELO_DATOS.md) (se crea en la Etapa 0). Mantenlo al día cuando cambie una migración.
@@ -36,7 +36,7 @@ Salud_View/
 ├── modulos/
 │   ├── Citas/              ← primer módulo (etapas 1–7)
 │   ├── HistoriaClinica/    ← segundo módulo (etapa 8)
-│   └── Farmacia/           ← futuro
+│   └── Farmacia/           ← tercer módulo (etapa 9)
 └── docs/
 ```
 
@@ -140,6 +140,13 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - Escucha `CitaAtendida` (`Listeners/RegistrarAtencion`): vincula la consulta escrita hoy para ese paciente con la cita o deja un borrador pendiente. Al cerrar con receta emite `App\Events\RecetaEmitida`.
 - CIE-10 en `hcl_cie10`: básico en `database/seeders/cie10-basico.csv` (dato base) y `salud:cie10 archivo.csv` para el oficial.
 
+### Farmacia (Etapa 9)
+
+- Módulo `modulos/Farmacia` (`farmacia` en `SALUD_MODULOS`, rutas `/farmacia` con el Gate `farmacia.operar`: rol `farmacia` o `admin_centro`). Lógica en `Services/Inventario` (ingresos, ajustes, bajas, existencias, alertas), `Services/Dispensador` (entrega FEFO, por partes, cierre) y `Services/RecepcionRecetas`.
+- **Todo cambio de saldo pasa por `Inventario::mover()`** y deja una línea en `far_movimientos` (inmutable) con el saldo del lote. Nunca actualices `far_lotes.cantidad` a mano. Las entregas bloquean los lotes (`lockForUpdate`) y nunca usan lotes vencidos.
+- Escucha `RecetaEmitida`, que trae los medicamentos recetados: Farmacia no lee tablas `hcl_`. Sugiere el medicamento del catálogo por código LINAME o por nombre; quien entrega lo confirma.
+- Catálogo básico en `database/seeders/medicamentos-basico.csv`; `salud:liname archivo.csv` para la lista completa.
+
 ### Portal del paciente (Etapa 6)
 
 - Público en `/ficha`, solo en el central (`SoloCentral`). Rutas en `modulos/Citas/routes/portal.php`, lógica en `Services/Portal` (`ReservaEnLinea`, `SesionPortal`), vistas `citas::portal.*` (layout propio para el celular).
@@ -193,7 +200,7 @@ Reglas:
 - **Idioma:** los nombres del dominio, la interfaz, los comentarios y los mensajes de commit van en español (`Cita`, `Cupo`, `Turno`, `Paciente`, `Centro`). Lo propio de Laravel (`create`, `store`, `HasUuids`) se mantiene en inglés.
 - **Glosario:** *centro* = establecimiento de salud; *servicio* = especialidad o consultorio; *cupo* = espacio de atención en una agenda; *cita* = cupo asignado a un paciente; *turno* = número en la cola del día (p. ej. `A-015`); *ficha* = término popular para cita o turno (úsalo en la interfaz para el paciente).
 - **Estructura:** lógica de negocio en `Services/` y controladores delgados. Validación con Form Requests. Autorización con Policies.
-- **Roles** (`spatie/laravel-permission`, enum `App\Enums\Rol`): `admin_central`, `admin_centro`, `admision` (ventanilla), `medico`, `pantalla` (solo lectura de cola). Cada módulo puede agregar permisos propios.
+- **Roles** (`spatie/laravel-permission`, enum `App\Enums\Rol`): `admin_central`, `admin_centro`, `admision` (ventanilla), `medico`, `pantalla` (solo lectura de cola), `farmacia`. Cada módulo puede agregar permisos propios. Un rol nuevo se agrega al enum y lo crea en las instalaciones en uso la migración `crear_roles_nuevos` (en una base nueva, `RolesSeeder`).
 - **Datos por centro:** todo lo que pertenece a un centro lleva `centro_id`. Su Policy extiende `App\Policies\PoliticaDeCentro` (solo el `admin_centro` de ese mismo centro), y los controladores filtran siempre por `$request->user()->centro_id`. Los pacientes son la excepción: se comparten entre centros.
 - **Auditoría:** los modelos con datos de personas o de configuración usan el trait `App\Models\Concerns\Auditable`. Las consultas de datos sensibles se registran a mano con `Auditoria::registrar('ver', $modelo)`. Nunca se guardan valores, solo nombres de campos.
 - **Catálogos fijos** (departamentos, tipos de centro, profesiones, idiomas, sexo, roles) son enums en `app/Enums` con el trait `ConEtiquetas` (`etiqueta()`, `opciones()`, `valores()`). No repitas sus etiquetas en las vistas.
@@ -222,6 +229,7 @@ php artisan salud:verificar      # revisar la instalación (configuración, tare
 php artisan salud:respaldo       # respaldo cifrado de la base (--generar-clave para crear la clave)
 php artisan salud:restaurar archivo.sql.gz.cif  # restaurar (--base=otra, --descifrar-en=archivo.sql.gz)
 php artisan salud:cie10 cie10.csv  # cargar o actualizar el catálogo CIE-10 oficial (sin archivo: el básico)
+php artisan salud:liname liname.csv  # cargar o actualizar el catálogo de medicamentos (sin archivo: el básico)
 ```
 
 La base de datos de desarrollo es `salud_view` y la de pruebas `salud_view_test`, ambas en el MariaDB de XAMPP (usuario `root`, sin contraseña, solo en local). MySQL tiene que estar iniciado en el panel de XAMPP.

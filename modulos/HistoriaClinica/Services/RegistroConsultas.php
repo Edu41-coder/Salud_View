@@ -21,7 +21,7 @@ use Modulos\HistoriaClinica\Models\Receta;
  *   abrir → guardar (las veces que haga falta) → cerrar → aclarar
  *      └──→ descartar (solo un borrador)
  *
- * Al cerrar con medicamentos se emite RecetaEmitida (para la futura Farmacia).
+ * Al cerrar con medicamentos se emite RecetaEmitida (la recibe Farmacia, si está activa).
  */
 class RegistroConsultas
 {
@@ -166,7 +166,15 @@ class RegistroConsultas
         });
 
         if ($receta instanceof Receta) {
-            RecetaEmitida::dispatch($receta->id, $consulta->id, $consulta->paciente_id, $consulta->personal_id, $consulta->centro_id);
+            $items = $receta->items()->get()->map(fn ($item) => [
+                'id' => $item->id,
+                'medicamento' => $item->medicamento,
+                'codigo_liname' => $item->codigo_liname,
+                'cantidad' => $item->cantidad,
+                'indicaciones' => $item->indicaciones,
+            ])->all();
+
+            RecetaEmitida::dispatch($receta->id, $consulta->id, $consulta->paciente_id, $consulta->personal_id, $consulta->centro_id, $items);
         }
     }
 

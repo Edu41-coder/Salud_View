@@ -1,7 +1,9 @@
 # Etapas de desarrollo — Salud View
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8).
-Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las siguientes agregan los canales en línea.
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9).
+Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las etapas 4 a 6 agregan los canales en línea, la 7 prepara el piloto y las 8 y 9 suman los módulos de historia clínica y farmacia.
+
+**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia) están hechos y probados (175 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final. La Etapa 10 todavía no está definida: ver «Próximos pasos posibles».
 
 Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 
@@ -16,6 +18,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 6 | Reserva en línea | Paciente reserva por web y recibe su QR | ✅ |
 | 7 | Piloto municipal | Instalado en un centro real con métricas | 🟨 |
 | 8 | Historia Clínica | Consulta con signos vitales, CIE-10 y receta, ligada a la cita atendida | ✅ |
+| 9 | Farmacia | Receta de la consulta entregada por lote (FEFO), con kárdex y alertas | ✅ |
 
 ## Tablas que agrega cada etapa
 
@@ -30,6 +33,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 5 | Núcleo | `sync_outbox`, `sync_log`, `sync_conflictos`, `personal_access_tokens` (Sanctum) |
 | 7 | Citas | `cit_encuestas` |
 | 8 | Historia Clínica | `hcl_cie10`, `hcl_consultas`, `hcl_diagnosticos`, `hcl_recetas`, `hcl_receta_items`, `hcl_antecedentes`, `hcl_aclaraciones` |
+| 9 | Núcleo | rol `farmacia` (migración para instalaciones en uso) |
+| 9 | Farmacia | `far_medicamentos`, `far_lotes`, `far_movimientos`, `far_recetas`, `far_receta_items`, `far_dispensaciones` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -295,7 +300,7 @@ Hecho:
 - **Primera consulta del año** en el centro (nueva o repetida, como pide el SNIS) calculada sola.
 - **Antecedentes** personales, familiares y **alergias**, que se muestran en rojo en cada consulta.
 - **Catálogo CIE-10:** uno básico (unos 140 diagnósticos frecuentes del primer nivel, descripciones propias) y `salud:cie10 archivo.csv` para cargar el oficial completo (`;`, `,` o tabulador, UTF-8 o Excel, códigos con o sin punto; agrega y actualiza, nunca borra). Búsqueda por código o por palabras, en el servidor local. `salud:verificar` avisa si solo está el básico.
-- **Receta** imprimible en A5 (centro, paciente, medicamentos, firma y matrícula). Al cerrar la consulta se emite `App\Events\RecetaEmitida` para la futura Farmacia.
+- **Receta** imprimible en A5 (centro, paciente, medicamentos, firma y matrícula). Al cerrar la consulta se emite `App\Events\RecetaEmitida` (la recibe Farmacia, Etapa 9).
 - **Vínculo con Citas sin conocerse:** el consultorio muestra «Historia clínica ↗» para el paciente en atención (registro del núcleo `App\Support\AccionesPaciente`) y, al finalizar, el evento `CitaAtendida` (que ahora también lleva el servicio) vincula la consulta escrita hoy con la cita o deja un borrador pendiente en «Consultas sin cerrar».
 - **Acceso:** solo profesionales del centro (rol médico con su ficha de personal activa); cerradas visibles para todos ellos, borradores solo para su autor. Ventanilla, pantalla y administración no la ven. El menú de inicio muestra cada módulo solo a quien puede usarlo (`MenuModulos::registrar(..., $permiso)`).
 - **Privacidad:** textos clínicos, indicaciones de la receta, antecedentes y aclaraciones cifrados con `APP_KEY` (cast `encrypted`). Abrir una historia, una consulta o imprimir una receta queda en la auditoría (quién, qué y cuándo, sin contenido).
@@ -317,19 +322,61 @@ Pendiente (siguientes versiones del módulo):
 
 ---
 
-## Módulos futuros
+## Etapa 9 — Farmacia (primera versión) ✅
 
-Se agregan en `modulos/` sin tocar el núcleo ni el módulo Citas. Cada uno se activa por centro (`SALUD_MODULOS`) y se puede vender por separado (implementación, capacitación y soporte).
+**Objetivo:** cerrar el circuito consulta → receta → entrega en el mismo sistema, con existencias por lote y vencimiento que el centro pueda mostrar al municipio. Tercer módulo vendible (`SALUD_MODULOS=citas,historia,farmacia`).
+
+**Resultado (2026-12-09):** 175 pruebas pasando (8 del módulo y las pantallas de farmacia en `PantallasTest`).
+
+Hecho:
+
+- **Módulo `modulos/Farmacia`** (`Modulos\Farmacia`, tablas `far_`, vistas `farmacia::`, rutas `/farmacia`), activable con `farmacia` en `SALUD_MODULOS`.
+- **Rol `farmacia`** en el núcleo (asignable por el administrador del centro); el administrador del centro también opera la farmacia. Las instalaciones en uso lo reciben con `php artisan migrate`. Farmacia puede buscar pacientes (no registrarlos).
+- **Catálogo de medicamentos** según la LINAME: básico de fábrica (unos 40 del primer nivel, sin códigos) y `salud:liname archivo.csv` para cargar la lista completa (agrega y actualiza, nunca borra). Stock mínimo por medicamento.
+- **Ingresos por lote** con documento de respaldo (nota de remisión de la CEASS, compra, donación); no se ingresan lotes vencidos.
+- **Kárdex** (`far_movimientos`, solo inserción): ingresos, entregas, ajustes por inventario físico y bajas, con usuario, motivo y saldo del lote.
+- **Recetas por entregar:** las de la historia clínica llegan solas (`RecetaEmitida`, que ahora trae los medicamentos para que Farmacia no lea tablas de otro módulo) con el medicamento del catálogo sugerido por código o por nombre; también recetas en papel. Entrega **FEFO** (primero el lote que vence antes; nunca un vencido), por partes si falta stock, o cierre sin completar. Indicaciones cifradas; ver una receta queda en la auditoría.
+- **Resumen:** recetas del mes, porcentaje entregado completo, unidades entregadas y alertas (bajo el mínimo, por vencer en 90 días —`SALUD_FARMACIA_DIAS_ALERTA`—, vencidos por dar de baja). `salud:verificar` avisa si hay lotes vencidos con saldo.
+- [Manual de farmacia](manuales/FARMACIA.md); guía de instalación con el catálogo y el rol.
+
+Decisiones:
+
+- **Sin precios ni cobros:** en el SUS los medicamentos se entregan sin costo. Si un cliente lo necesita (cajas de salud), se agregará.
+- **Catálogo y stock mínimo por instalación** (cada centro tiene su servidor); los lotes y movimientos llevan `centro_id`.
+- **Sin sincronización todavía:** el consolidado municipal de existencias (lotes y movimientos, sin datos de pacientes) es el siguiente paso natural.
+- **El medicamento recetado sigue como texto en la historia clínica**; farmacia confirma a qué medicamento del catálogo corresponde al entregar.
+
+Pendiente:
+
+- [ ] Consolidado de existencias y consumo en el central para el municipio (sincronizar lotes y movimientos, sin pacientes).
+- [ ] Pedido a la CEASS a partir del consumo promedio y el stock mínimo.
+- [ ] Que el médico elija del catálogo de farmacia al recetar (con existencias a la vista), sin acoplar los módulos.
+- [ ] Revisar con el responsable de farmacia del piloto el formato oficial de la LINAME y del informe de movimiento de medicamentos.
+
+---
+
+## Módulos y próximos pasos posibles
+
+Cada módulo vive en `modulos/`, se activa por centro (`SALUD_MODULOS`) y se puede vender por separado (implementación, capacitación y soporte). Los tres se comunican solo por eventos del núcleo:
 
 ```
 Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► Farmacia
-                        (consulta, CIE-10)                 (dispensación,
-                                                            descuenta stock)
+(cola, QR,              (consulta, CIE-10,                 (entrega por lote,
+ reserva en línea)       receta)                            kárdex, alertas)
 ```
 
-- **Historia Clínica** (`hcl_`): primera versión en la Etapa 8 (consulta, CIE-10, receta). Lo que falta está en su lista de pendientes.
-- **Farmacia** (`far_`): catálogo según la LINAME, inventario por lote y vencimiento, dispensación de recetas, alertas de stock y relación con la CEASS.
-- Otros: reportes automáticos SNIS/SUS, notificaciones por WhatsApp/SMS, reserva por promotor de salud, interfaz en quechua, aymara y guaraní.
+| Módulo | Estado | Etapas |
+|---|---|---|
+| Citas (`cit_`) | ✅ Completo; piloto en campo pendiente | 1–7 |
+| Historia Clínica (`hcl_`) | ✅ Primera versión | 8 |
+| Farmacia (`far_`) | ✅ Primera versión | 9 |
+
+Próximos pasos posibles (para elegir la Etapa 10):
+
+- **Reportes SNIS y morbilidad:** enfermedades más frecuentes, consultas nuevas y repetidas por edad y sexo, movimiento de medicamentos; sin nombres. Útil para vender a municipios y SEDES.
+- **Consolidado municipal en el central:** existencias y consumo de farmacia y cifras de atención de todos los centros (sincronizando solo datos sin pacientes).
+- **Historia Clínica v2:** preconsulta de enfermería, control prenatal, crecimiento del niño, odontograma; referencia y contrarreferencia entre centros.
+- **Avisos por SMS o WhatsApp** (necesita elegir proveedor), reserva por promotor de salud e interfaz en quechua, aymara y guaraní.
 
 ## Decisiones tomadas
 
@@ -340,6 +387,10 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 | Arquitectura | Núcleo + módulos en `modulos/`, activables por centro |
 | Datos en el QR | El CI no va en el QR: solo entra en la firma |
 | Base de datos | Se crea por migraciones etapa por etapa; mapa completo desde la Etapa 0 |
+| Comunicación entre módulos | Solo por eventos y registros del núcleo (`CitaAtendida`, `RecetaEmitida`, `AccionesPaciente`, `MenuModulos`); ningún módulo lee tablas de otro |
+| Historia clínica | Queda en el centro, cifrada con `APP_KEY`; no se sincroniza con el central (Etapa 8) |
+| Farmacia | Sin precios ni cobros (SUS); entrega FEFO; kárdex de solo inserción (Etapa 9) |
+| Roles | Un rol nuevo (p. ej. `farmacia`) se agrega al enum del núcleo y lo crea una migración en las instalaciones en uso |
 
 ## Decisiones pendientes
 

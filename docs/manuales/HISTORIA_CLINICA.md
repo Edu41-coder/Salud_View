@@ -20,6 +20,7 @@ Las **alergias** del paciente aparecen en rojo arriba de la consulta. Se cargan 
 - **Cerrar** firma la consulta con tu nombre y la hora. Desde ahí **ya no se puede modificar** (Norma Técnica del Expediente Clínico).
 - Si te equivocaste o falta algo: abre la consulta y **Agregar aclaración**. Lo escrito no cambia; la aclaración queda debajo con la fecha y tu nombre. Solo el autor de la consulta la aclara.
 - **Imprimir receta**: hoja A5 con el centro, el paciente, los medicamentos y la línea para tu firma y sello.
+- Si el centro usa el módulo de farmacia, la receta llega sola a **Farmacia → Recetas** al cerrar la consulta: el paciente no necesita llevar el papel.
 
 ## Consultas sin cerrar
 

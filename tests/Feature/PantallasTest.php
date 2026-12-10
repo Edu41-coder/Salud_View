@@ -17,6 +17,8 @@ use Modulos\Citas\Models\Cita;
 use Modulos\Citas\Models\ClaveQr;
 use Modulos\Citas\Models\Horario;
 use Modulos\Citas\Services\ReservadorCitas;
+use Modulos\Farmacia\Models\Lote;
+use Modulos\Farmacia\Models\Receta;
 use Modulos\HistoriaClinica\Enums\EstadoConsulta;
 use Modulos\HistoriaClinica\Models\Consulta;
 use Tests\TestCase;
@@ -141,6 +143,32 @@ class PantallasTest extends TestCase
             route('pacientes.show', $consulta->paciente),
         ] as $url) {
             $this->get($url)->assertOk();
+        }
+    }
+
+    public function test_pantallas_de_la_farmacia(): void
+    {
+        $receta = Receta::firstOrFail();
+        $lote = Lote::firstOrFail();
+
+        foreach (['farmacia', 'admin.centro'] as $usuario) {
+            $this->actingAs(User::where('usuario', $usuario)->sole());
+
+            foreach ([
+                route('farmacia.inicio'),
+                route('farmacia.recetas.index'), route('farmacia.recetas.index', ['todas' => 1, 'q' => 'a']),
+                route('farmacia.recetas.show', $receta),
+                route('farmacia.recetas.create'), route('farmacia.recetas.create', ['q' => 'a']),
+                route('farmacia.recetas.create', ['paciente' => $receta->paciente_id]),
+                route('farmacia.existencias.index'), route('farmacia.existencias.index', ['todos' => 1]),
+                route('farmacia.existencias.kardex', $lote->medicamento_id),
+                route('farmacia.ingresos.create'),
+                route('farmacia.medicamentos.index'), route('farmacia.medicamentos.create'),
+                route('farmacia.medicamentos.edit', $lote->medicamento_id),
+                route('pacientes.index'),
+            ] as $url) {
+                $this->get($url)->assertOk();
+            }
         }
     }
 

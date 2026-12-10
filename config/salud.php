@@ -1,6 +1,7 @@
 <?php
 
 use Modulos\Citas\CitasServiceProvider;
+use Modulos\Farmacia\FarmaciaServiceProvider;
 use Modulos\HistoriaClinica\HistoriaClinicaServiceProvider;
 
 /*
@@ -78,6 +79,7 @@ return [
     'catalogo' => [
         'citas' => CitasServiceProvider::class,
         'historia' => HistoriaClinicaServiceProvider::class,
+        'farmacia' => FarmaciaServiceProvider::class,
     ],
 
 ];
