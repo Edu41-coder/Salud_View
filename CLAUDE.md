@@ -1,6 +1,6 @@
 # CLAUDE.md — Salud View
 
-Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Módulos futuros: **Historia Clínica** y **Farmacia**.
+Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Futuro: **Farmacia**.
 
 - Plan por etapas y estado actual: [docs/ETAPAS.md](docs/ETAPAS.md). Antes de empezar una tarea, revisa en qué etapa estamos y no adelantes trabajo de etapas futuras sin pedirlo.
 - Mapa de la base de datos: [docs/MODELO_DATOS.md](docs/MODELO_DATOS.md) (se crea en la Etapa 0). Mantenlo al día cuando cambie una migración.
@@ -35,7 +35,7 @@ Salud_View/
 │                              usuarios, roles, sincronización, auditoría
 ├── modulos/
 │   ├── Citas/              ← primer módulo (etapas 1–7)
-│   ├── HistoriaClinica/    ← futuro
+│   ├── HistoriaClinica/    ← segundo módulo (etapa 8)
 │   └── Farmacia/           ← futuro
 └── docs/
 ```
@@ -54,8 +54,9 @@ modulos/Citas/
 └── Tests/Feature/   Tests/Unit/   (con mayúscula, por PSR-4: Modulos\Citas\Tests)
 ```
 
-- **Activación por centro** en `.env`: `SALUD_MODULOS=citas,farmacia`. `App\Providers\ModulosServiceProvider` registra solo los ServiceProviders de los módulos activos, según el catálogo de `config/salud.php` (para agregar un módulo, regístralo ahí). Un nombre desconocido detiene el arranque con un mensaje claro.
-- **Menú:** cada módulo agrega su entrada desde su ServiceProvider con `App\Support\MenuModulos::registrar()`. El núcleo nunca nombra módulos en sus vistas.
+- **Activación por centro** en `.env`: `SALUD_MODULOS=citas,historia`. `App\Providers\ModulosServiceProvider` registra solo los ServiceProviders de los módulos activos, según el catálogo de `config/salud.php` (para agregar un módulo, regístralo ahí). Un nombre desconocido detiene el arranque con un mensaje claro.
+- **Menú:** cada módulo agrega su entrada desde su ServiceProvider con `App\Support\MenuModulos::registrar()` (el último argumento, opcional, es la habilidad del Gate para verla). El núcleo nunca nombra módulos en sus vistas.
+- **Enlaces sobre un paciente:** un módulo ofrece enlaces en pantallas de otros (p. ej. «Historia clínica» en el consultorio de Citas y en la ficha del paciente) registrándolos en `App\Support\AccionesPaciente`; la pantalla los muestra con `->para($paciente, $usuario)` sin conocer al módulo.
 - **Lectura de la configuración:** siempre a través de `App\Support\Salud` (`modo()`, `esCentral()`, `esLocal()`, `centro()`, `modulos()`), que valida los valores.
 - **Reglas de dependencia:** un módulo puede usar el núcleo, pero el núcleo no conoce los módulos. Entre módulos se comunican por **eventos** (p. ej. `Citas` emite `CitaAtendida` y `HistoriaClinica` lo escucha), sin llamadas directas, para que cada módulo funcione aunque los otros estén desactivados.
 - Las tablas de cada módulo llevan un prefijo: `cit_`, `hcl_`, `far_`. Las del núcleo no llevan prefijo.
@@ -129,6 +130,15 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - **Logs:** los `QueryException` se registran solo con el código y la consulta con `?` (`bootstrap/app.php`), porque traen los valores y MariaDB repite el valor duplicado. No registres excepciones con datos de personas.
 - **Indicadores** (`MetricasCitas`, Citas → Indicadores, CSV con `;` y BOM para Excel): solo cifras. Espera = de la emisión del turno al primer llamado. Encuesta anónima en `cit_encuestas` (rol pantalla, tablet de la sala).
 - Documentación de campo: [docs/INSTALACION.md](docs/INSTALACION.md), [docs/manuales/](docs/manuales/) y [docs/piloto/](docs/piloto/). Si cambias una pantalla, revisa que su manual siga diciendo lo mismo.
+
+### Historia Clínica (Etapa 8)
+
+- Módulo `modulos/HistoriaClinica` (`historia` en `SALUD_MODULOS`, rutas `/historia`, vistas `historia::`, tablas `hcl_`). Lógica en `Services/RegistroConsultas` (abrir, guardar, cerrar, aclarar, descartar) y acceso en `ConsultaPolicy` (Gate `historia.acceder`).
+- **Solo profesionales del centro:** rol `medico` con su ficha de `Personal` activa en ese centro. Las cerradas las ven todos ellos; los borradores, solo su autor. Admisión, pantalla y administradores no la leen.
+- **Consulta cerrada = inmutable** (el modelo lanza `LogicException` si cambia algo que no sea `cita_id`/`servicio_id`); las correcciones son aclaraciones del autor. Los borradores descartados quedan con soft delete.
+- **Textos clínicos cifrados** con el cast `encrypted` (`APP_KEY`). Nada de la historia se sincroniza con el central. Cada lectura se audita a mano (`ver-historia`, `ver`, `imprimir-receta`).
+- Escucha `CitaAtendida` (`Listeners/RegistrarAtencion`): vincula la consulta escrita hoy para ese paciente con la cita o deja un borrador pendiente. Al cerrar con receta emite `App\Events\RecetaEmitida`.
+- CIE-10 en `hcl_cie10`: básico en `database/seeders/cie10-basico.csv` (dato base) y `salud:cie10 archivo.csv` para el oficial.
 
 ### Portal del paciente (Etapa 6)
 
@@ -211,6 +221,7 @@ php artisan salud:usuario director.cs045 --rol=admin_centro  # primera cuenta de
 php artisan salud:verificar      # revisar la instalación (configuración, tareas, respaldos, sincronización)
 php artisan salud:respaldo       # respaldo cifrado de la base (--generar-clave para crear la clave)
 php artisan salud:restaurar archivo.sql.gz.cif  # restaurar (--base=otra, --descifrar-en=archivo.sql.gz)
+php artisan salud:cie10 cie10.csv  # cargar o actualizar el catálogo CIE-10 oficial (sin archivo: el básico)
 ```
 
 La base de datos de desarrollo es `salud_view` y la de pruebas `salud_view_test`, ambas en el MariaDB de XAMPP (usuario `root`, sin contraseña, solo en local). MySQL tiene que estar iniciado en el panel de XAMPP.

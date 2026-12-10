@@ -17,6 +17,8 @@ use Modulos\Citas\Models\Cita;
 use Modulos\Citas\Models\ClaveQr;
 use Modulos\Citas\Models\Horario;
 use Modulos\Citas\Services\ReservadorCitas;
+use Modulos\HistoriaClinica\Enums\EstadoConsulta;
+use Modulos\HistoriaClinica\Models\Consulta;
 use Tests\TestCase;
 
 /**
@@ -122,6 +124,24 @@ class PantallasTest extends TestCase
         $this->actingAs(User::where('usuario', 'ventanilla')->sole())->get(route('citas.ventanilla.index'))->assertOk();
         $this->actingAs(User::where('usuario', 'dra.mamani')->sole())->get(route('citas.consultorio.index'))->assertOk()->assertSee('Rosa Mamani Quispe');
         $this->actingAs(User::where('usuario', 'pantalla')->sole())->get(route('citas.pantalla.index'))->assertOk();
+    }
+
+    public function test_pantallas_de_la_historia_clinica(): void
+    {
+        $this->actingAs(User::where('usuario', 'dra.mamani')->sole());
+        $consulta = Consulta::with('paciente')->where('estado', EstadoConsulta::Cerrada)->firstOrFail();
+        $this->post(route('historia.consultas.store', $consulta->paciente))->assertRedirect();
+        $borrador = Consulta::where('estado', EstadoConsulta::Borrador)->sole();
+
+        foreach ([
+            route('historia.inicio'), route('historia.inicio', ['q' => 'a']),
+            route('historia.paciente', $consulta->paciente), route('historia.antecedentes.edit', $consulta->paciente),
+            route('historia.consultas.show', $consulta), route('historia.consultas.receta', $consulta),
+            route('historia.consultas.edit', $borrador),
+            route('pacientes.show', $consulta->paciente),
+        ] as $url) {
+            $this->get($url)->assertOk();
+        }
     }
 
     public function test_el_menu_muestra_solo_lo_que_cada_rol_puede_usar(): void

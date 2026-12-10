@@ -1,6 +1,6 @@
 # Etapas de desarrollo — Salud View
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado.
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8).
 Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las siguientes agregan los canales en línea.
 
 Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
@@ -15,6 +15,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 5 | Servidor central y sincronización | Local ↔ central con cortes de conexión simulados | ✅ |
 | 6 | Reserva en línea | Paciente reserva por web y recibe su QR | ✅ |
 | 7 | Piloto municipal | Instalado en un centro real con métricas | 🟨 |
+| 8 | Historia Clínica | Consulta con signos vitales, CIE-10 y receta, ligada a la cita atendida | ✅ |
 
 ## Tablas que agrega cada etapa
 
@@ -28,6 +29,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 4 | Citas | `cit_qr_usados`, `cit_claves_qr` (solo en el central) |
 | 5 | Núcleo | `sync_outbox`, `sync_log`, `sync_conflictos`, `personal_access_tokens` (Sanctum) |
 | 7 | Citas | `cit_encuestas` |
+| 8 | Historia Clínica | `hcl_cie10`, `hcl_consultas`, `hcl_diagnosticos`, `hcl_recetas`, `hcl_receta_items`, `hcl_antecedentes`, `hcl_aclaraciones` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -280,6 +282,41 @@ Pendiente en campo (no se puede adelantar desde el código):
 
 ---
 
+## Etapa 8 — Historia Clínica (primera versión) ✅
+
+**Objetivo:** que el profesional registre la consulta en el mismo sistema que la cola, sin papel, y que la historia del paciente esté a mano en la siguiente atención. Segundo módulo vendible (`SALUD_MODULOS=citas,historia`).
+
+**Resultado (2026-12-09):** 166 pruebas pasando (11 del módulo, una de integración Citas ↔ Historia y las pantallas nuevas en `PantallasTest`).
+
+Hecho:
+
+- **Módulo `modulos/HistoriaClinica`** (`Modulos\HistoriaClinica`, tablas `hcl_`, vistas `historia::`, rutas `/historia`), activable por centro con `historia` en `SALUD_MODULOS`.
+- **Consulta:** signos vitales (con IMC), motivo, enfermedad actual, examen físico, diagnósticos CIE-10 (principal, presuntivo o definitivo), plan y receta. Borrador → **cerrada** (firmada con nombre y hora, ya no cambia) → **aclaraciones** del autor, según la Norma Técnica del Expediente Clínico. Un borrador se puede descartar (queda marcado como eliminado, no se borra).
+- **Primera consulta del año** en el centro (nueva o repetida, como pide el SNIS) calculada sola.
+- **Antecedentes** personales, familiares y **alergias**, que se muestran en rojo en cada consulta.
+- **Catálogo CIE-10:** uno básico (unos 140 diagnósticos frecuentes del primer nivel, descripciones propias) y `salud:cie10 archivo.csv` para cargar el oficial completo (`;`, `,` o tabulador, UTF-8 o Excel, códigos con o sin punto; agrega y actualiza, nunca borra). Búsqueda por código o por palabras, en el servidor local. `salud:verificar` avisa si solo está el básico.
+- **Receta** imprimible en A5 (centro, paciente, medicamentos, firma y matrícula). Al cerrar la consulta se emite `App\Events\RecetaEmitida` para la futura Farmacia.
+- **Vínculo con Citas sin conocerse:** el consultorio muestra «Historia clínica ↗» para el paciente en atención (registro del núcleo `App\Support\AccionesPaciente`) y, al finalizar, el evento `CitaAtendida` (que ahora también lleva el servicio) vincula la consulta escrita hoy con la cita o deja un borrador pendiente en «Consultas sin cerrar».
+- **Acceso:** solo profesionales del centro (rol médico con su ficha de personal activa); cerradas visibles para todos ellos, borradores solo para su autor. Ventanilla, pantalla y administración no la ven. El menú de inicio muestra cada módulo solo a quien puede usarlo (`MenuModulos::registrar(..., $permiso)`).
+- **Privacidad:** textos clínicos, indicaciones de la receta, antecedentes y aclaraciones cifrados con `APP_KEY` (cast `encrypted`). Abrir una historia, una consulta o imprimir una receta queda en la auditoría (quién, qué y cuándo, sin contenido).
+- [Manual de la historia clínica](manuales/HISTORIA_CLINICA.md); guía de instalación con el catálogo CIE-10 y la `APP_KEY` en el sobre de claves.
+
+Decisiones:
+
+- **La historia clínica no se sincroniza con el central.** Queda en el servidor del centro (que custodia el expediente) y viaja solo en los respaldos cifrados. Además, los textos están cifrados con la `APP_KEY` de cada instalación, distinta en el central. Compartir la historia entre centros (referencia y contrarreferencia) necesita su propio diseño: consentimiento, qué se comparte y con qué clave.
+- **Signos vitales como columnas de la consulta** (no una tabla aparte): una toma por consulta. Si enfermería registra la preconsulta por separado, se separará.
+- **Medicamento como texto libre**, con `codigo_liname` vacío hasta que Farmacia traiga el catálogo LINAME.
+- **Rol médico para todos los profesionales que atienden** (también enfermería y odontología): no se agregó un rol nuevo.
+
+Pendiente (siguientes versiones del módulo):
+
+- [ ] Morbilidad del centro para el administrador (diagnósticos más frecuentes, consultas nuevas y repetidas por edad y sexo, sin nombres) y reportes SNIS.
+- [ ] Preconsulta de enfermería y otros formularios (control prenatal, crecimiento del niño, odontograma).
+- [ ] Referencia y contrarreferencia entre centros.
+- [ ] Revisar con el equipo médico del piloto los campos y el catálogo CIE-10 oficial que usa el SEDES.
+
+---
+
 ## Módulos futuros
 
 Se agregan en `modulos/` sin tocar el núcleo ni el módulo Citas. Cada uno se activa por centro (`SALUD_MODULOS`) y se puede vender por separado (implementación, capacitación y soporte).
@@ -290,7 +327,7 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
                                                             descuenta stock)
 ```
 
-- **Historia Clínica** (`hcl_`): consultas, diagnósticos CIE-10, signos vitales, recetas. Son los datos más sensibles: cifrado, auditoría de accesos y cumplimiento de la Norma Técnica del Expediente Clínico del Ministerio de Salud.
+- **Historia Clínica** (`hcl_`): primera versión en la Etapa 8 (consulta, CIE-10, receta). Lo que falta está en su lista de pendientes.
 - **Farmacia** (`far_`): catálogo según la LINAME, inventario por lote y vencimiento, dispensación de recetas, alertas de stock y relación con la CEASS.
 - Otros: reportes automáticos SNIS/SUS, notificaciones por WhatsApp/SMS, reserva por promotor de salud, interfaz en quechua, aymara y guaraní.
 

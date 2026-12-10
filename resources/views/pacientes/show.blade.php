@@ -1,5 +1,9 @@
 <x-layouts.app :titulo="$paciente->nombre_completo">
     <x-encabezado :titulo="$paciente->nombre_completo" :subtitulo="'Documento: '.$paciente->documento">
+        {{-- Enlaces que aportan los módulos activos (p. ej. la historia clínica). --}}
+        @foreach (app(\App\Support\AccionesPaciente::class)->para($paciente, auth()->user()) as $accion)
+            <x-boton :href="$accion['url']" variante="secundario">{{ $accion['etiqueta'] }}</x-boton>
+        @endforeach
         @can('update', $paciente)
             <x-boton :href="route('pacientes.edit', $paciente)" variante="secundario">Editar datos</x-boton>
         @endcan

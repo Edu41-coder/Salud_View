@@ -33,9 +33,14 @@ erDiagram
     cit_citas ||--o| cit_qr_usados : "se valida con"
     centros ||--o| cit_claves_qr : "firma con (central)"
 
-    cit_citas ||--o| hcl_consultas : "CitaAtendida (futuro)"
+    cit_citas ||--o| hcl_consultas : "CitaAtendida"
     pacientes ||--o{ hcl_consultas : tiene
-    hcl_consultas ||--o{ hcl_recetas : emite
+    pacientes ||--o| hcl_antecedentes : tiene
+    hcl_consultas ||--o{ hcl_diagnosticos : tiene
+    hcl_cie10 ||--o{ hcl_diagnosticos : codifica
+    hcl_consultas ||--o| hcl_recetas : emite
+    hcl_recetas ||--o{ hcl_receta_items : contiene
+    hcl_consultas ||--o{ hcl_aclaraciones : "se aclara con"
     hcl_recetas ||--o{ far_dispensaciones : "RecetaEmitida (futuro)"
 ```
 
@@ -313,19 +318,88 @@ No guarda quién respondió, ni su turno, ni el equipo. Los indicadores del pilo
 
 ---
 
+## Módulo Historia Clínica (`modulos/HistoriaClinica/`, prefijo `hcl_`) — Etapa 8
+
+**Ninguna tabla se sincroniza** (sin 🔄): la historia queda en el servidor del centro y viaja solo en los respaldos cifrados. Los textos 🔒 se cifran con la `APP_KEY` de la instalación: sin ella, un respaldo restaurado no se puede leer. Ids UUID v7, salvo `hcl_cie10` (el código es la clave).
+
+### `hcl_cie10`
+Catálogo CIE-10. Básico de fábrica (`Cie10Seeder`, unos 140 códigos); el oficial se importa con `php artisan salud:cie10 archivo.csv`, que agrega y actualiza pero nunca borra.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| codigo | varchar(7) | PK. Ej.: `J06.9`, `I10` |
+| descripcion | varchar(255) | |
+
+### `hcl_consultas` 🔒
+Una atención registrada por un profesional. `borrador` (solo la ve y edita su autor) → `cerrada` (ya no cambia: el modelo lo impide; solo se completan `cita_id` y `servicio_id`). Soft delete: un borrador descartado no se borra.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id | uuid | FK → centros |
+| paciente_id | uuid | FK → pacientes. Índice con atendida_en |
+| personal_id | uuid | FK → personal (autor). Índice con estado |
+| servicio_id | uuid | FK → servicios. Nullable |
+| cita_id | uuid | Nullable, único, **sin llave foránea** (el módulo Citas puede estar desactivado). Lo llena el evento `CitaAtendida` |
+| atendida_en | datetime | |
+| primera_vez | boolean | Primera consulta del paciente en el centro en el año (SNIS: nueva / repetida) |
+| estado | varchar(15) | `borrador`, `cerrada` |
+| cerrada_en | datetime | Nullable |
+| motivo, enfermedad_actual, examen_fisico, plan 🔒 | text | Nullable. Para cerrar hacen falta el motivo y un diagnóstico |
+| presion_sistolica, presion_diastolica, frecuencia_cardiaca, frecuencia_respiratoria | smallint | Nullable |
+| temperatura | decimal(4,1) | °C. Nullable |
+| saturacion | tinyint | %. Nullable |
+| peso | decimal(5,2) | kg. Nullable |
+| talla | decimal(4,1) | cm. Nullable (el IMC se calcula, no se guarda) |
+| created_at, updated_at, deleted_at | timestamp | |
+
+### `hcl_diagnosticos`
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| consulta_id | uuid | FK → hcl_consultas |
+| cie10_codigo | varchar(7) | FK → hcl_cie10 |
+| tipo | varchar(12) | `presuntivo`, `definitivo` |
+| principal | boolean | Uno por consulta |
+| orden | tinyint | |
+| created_at, updated_at | timestamp | |
+
+### `hcl_recetas` y `hcl_receta_items`
+Una receta por consulta; se emite al cerrarla (`emitida_en` y evento `RecetaEmitida`).
+
+| Tabla | Columnas |
+|---|---|
+| `hcl_recetas` | id, consulta_id (FK, único), emitida_en (nullable), timestamps |
+| `hcl_receta_items` | id, receta_id (FK), orden, medicamento varchar(150), codigo_liname varchar(20) (nullable, para Farmacia), cantidad smallint (nullable), indicaciones 🔒 text (nullable), timestamps |
+
+### `hcl_antecedentes` 🔒
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| paciente_id | uuid | FK → pacientes, único |
+| alergias, personales, familiares 🔒 | text | Nullable. Las alergias se muestran en rojo en cada consulta |
+| created_at, updated_at | timestamp | |
+
+### `hcl_aclaraciones` 🔒
+Notas del autor sobre una consulta cerrada; lo escrito antes no cambia.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| consulta_id | uuid | FK → hcl_consultas |
+| personal_id | uuid | FK → personal |
+| texto 🔒 | text | |
+| created_at | timestamp | |
+
+Auditoría: crear y editar consultas, antecedentes y aclaraciones (solo nombres de campos), más `ver-historia` (pacientes), `ver` e `imprimir-receta` (hcl_consultas).
+
+---
+
 ## Módulos futuros (esbozo, sin fecha)
 
 Se documentan ahora para que el núcleo ya los contemple. El detalle se define cuando se planifique cada módulo.
-
-### Historia Clínica (`hcl_`)
-
-| Tabla | Contenido |
-|---|---|
-| `hcl_consultas` 🔄🔒 | `cita_id` (nullable), `paciente_id`, `personal_id`, motivo, anamnesis, examen físico, plan |
-| `hcl_signos_vitales` 🔄 | presión arterial, frecuencia cardiaca, temperatura, peso, talla, saturación |
-| `hcl_diagnosticos` 🔄 | `consulta_id`, código CIE-10, tipo (presuntivo/definitivo) |
-| `hcl_recetas` 🔄 | `consulta_id`, fecha, estado |
-| `hcl_receta_items` 🔄 | medicamento (código LINAME), dosis, frecuencia, duración, cantidad |
 
 ### Farmacia (`far_`)
 

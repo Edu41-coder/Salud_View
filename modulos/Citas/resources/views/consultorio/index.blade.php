@@ -34,6 +34,15 @@
                                 @if ($actual->veces_llamado > 1) <span class="text-xs text-slate-500">llamado {{ $actual->veces_llamado }} veces</span> @endif
                             </p>
 
+                            {{-- Enlaces de otros módulos activos (p. ej. la historia clínica del paciente). --}}
+                            @if ($acciones = app(\App\Support\AccionesPaciente::class)->para($actual->cita->paciente, auth()->user()))
+                                <p class="mt-3 flex flex-wrap justify-center gap-3 text-sm">
+                                    @foreach ($acciones as $enlace)
+                                        <a href="{{ $enlace['url'] }}" target="_blank" class="font-medium text-teal-700 hover:underline">{{ $enlace['etiqueta'] }} ↗</a>
+                                    @endforeach
+                                </p>
+                            @endif
+
                             <div class="mt-5 flex flex-wrap justify-center gap-2">
                                 @php($accion = fn (string $a) => route('citas.consultorio.accion', array_filter(['turno' => $actual, 'accion' => $a, 'personal_id' => $esAdmin ? $profesional->id : null])))
                                 @if ($actual->estado === EstadoTurno::Llamado)

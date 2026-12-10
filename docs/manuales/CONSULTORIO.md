@@ -15,6 +15,8 @@ Si el paciente no viene:
 
 Abajo ves **En espera** (cuántos faltan) y **Últimos terminados**.
 
+Si el centro usa la historia clínica, debajo del nombre del paciente aparece **Historia clínica ↗**: abre su historia en otra pestaña para registrar la consulta (ver el [manual de la historia clínica](HISTORIA_CLINICA.md)). Al **Finalizar atención**, la consulta queda vinculada a la cita.
+
 ## Recuerda
 
 - Usa **Finalizar atención** siempre: sin eso, el paciente sigue figurando como «en atención» y los indicadores del centro salen mal.

@@ -15,7 +15,7 @@ En este orden:
    - **Prioridad:** reservados para emergencias y atención preferente.
 
    Desde la hora de corte (07:00), los cupos en línea de hoy que nadie reservó pasan a la ventanilla.
-5. **Usuarios:** crea una cuenta por persona (nunca cuentas compartidas) con su rol: ventanilla (admisión), médico (vinculado a su ficha de personal) o pantalla (TV y encuesta).
+5. **Usuarios:** crea una cuenta por persona (nunca cuentas compartidas) con su rol: ventanilla (admisión), médico (vinculado a su ficha de personal) o pantalla (TV y encuesta). Para usar la **historia clínica**, el profesional necesita el rol médico **y** la cuenta vinculada a su ficha de personal activa.
 6. **Citas → Agenda del día:** comprueba que haya cupos. La agenda se genera sola cada noche para los próximos 14 días; si cambiaste horarios, puedes pulsar **Generar agenda**.
 
 ## En el día a día
@@ -41,5 +41,6 @@ La **encuesta de satisfacción** se abre en una tablet de la sala de espera (Cit
 ## Seguridad
 
 - No compartas tu contraseña. Cada persona usa su cuenta.
+- La **historia clínica** solo la leen los profesionales que atienden: el administrador no la ve (salvo que también tenga el rol médico y su ficha de personal). Si un profesional deja el centro, desactiva su cuenta.
 - Guarda el **sobre de claves** que deja el técnico (respaldos, QR, base de datos) en un lugar seguro, fuera del servidor.
 - Una vez por semana, el disco de respaldos se lleva fuera del centro (ver la guía de instalación).

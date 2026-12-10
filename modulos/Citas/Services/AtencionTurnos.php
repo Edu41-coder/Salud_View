@@ -86,7 +86,7 @@ class AtencionTurnos
             return $cita;
         });
 
-        CitaAtendida::dispatch($cita->id, $cita->paciente_id, $turno->personal_id, $turno->centro_id);
+        CitaAtendida::dispatch($cita->id, $cita->paciente_id, $turno->personal_id, $turno->centro_id, $turno->servicio_id);
     }
 
     public function marcarAusente(Turno $turno): void

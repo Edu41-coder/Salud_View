@@ -1,0 +1,81 @@
+<?php
+
+namespace Modulos\HistoriaClinica;
+
+use App\Events\CitaAtendida;
+use App\Models\Paciente;
+use App\Models\User;
+use App\Support\AccionesPaciente;
+use App\Support\Diagnostico;
+use App\Support\MenuModulos;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\ServiceProvider;
+use Modulos\HistoriaClinica\Console\ImportarCie10;
+use Modulos\HistoriaClinica\database\seeders\Cie10Seeder;
+use Modulos\HistoriaClinica\database\seeders\HistoriaDemoSeeder;
+use Modulos\HistoriaClinica\Listeners\RegistrarAtencion;
+use Modulos\HistoriaClinica\Models\Cie10;
+use Modulos\HistoriaClinica\Models\Consulta;
+use Modulos\HistoriaClinica\Policies\ConsultaPolicy;
+
+/**
+ * Módulo Historia Clínica: consultas con signos vitales, diagnósticos CIE-10 y receta.
+ * Solo se carga si "historia" está en SALUD_MODULOS.
+ *
+ * Los datos clínicos no se sincronizan con el central: quedan en el centro, cifrados con
+ * la clave de la aplicación (APP_KEY), y viajan solo en los respaldos cifrados.
+ */
+class HistoriaClinicaServiceProvider extends ServiceProvider
+{
+    /** Con menos códigos, el catálogo es el básico y conviene importar el oficial. */
+    private const CIE10_COMPLETO = 1000;
+
+    public function register(): void
+    {
+        $this->app->tag([Cie10Seeder::class], 'salud.seeders-base');
+        $this->app->tag([HistoriaDemoSeeder::class], 'salud.seeders-demo');
+    }
+
+    public function boot(MenuModulos $menu, AccionesPaciente $acciones): void
+    {
+        $this->loadMigrationsFrom(__DIR__.'/database/migrations');
+        $this->loadViewsFrom(__DIR__.'/resources/views', 'historia');
+
+        Gate::policy(Consulta::class, ConsultaPolicy::class);
+        Gate::define('historia.acceder', fn (User $user) => ConsultaPolicy::profesional($user) !== null);
+
+        Event::listen(CitaAtendida::class, RegistrarAtencion::class);
+
+        Route::middleware(['web', 'auth'])
+            ->prefix('historia')
+            ->name('historia.')
+            ->group(__DIR__.'/routes/web.php');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([ImportarCie10::class]);
+        }
+
+        $menu->registrar('historia', 'Historia clínica', 'Consultas con signos vitales, diagnósticos CIE-10 y receta.', 'historia.inicio', 'historia.acceder');
+
+        // Enlace «Historia clínica» en el consultorio y en la ficha del paciente.
+        $acciones->registrar(fn (Paciente $paciente, User $usuario) => Gate::forUser($usuario)->allows('historia.acceder')
+            ? ['etiqueta' => 'Historia clínica', 'url' => route('historia.paciente', $paciente)]
+            : null);
+
+        $this->callAfterResolving(Diagnostico::class, fn (Diagnostico $diagnostico) => $diagnostico->registrar(function () {
+            if (! Schema::hasTable('hcl_cie10')) {
+                return [];
+            }
+
+            $codigos = Cie10::count();
+
+            return [['Catálogo CIE-10', $codigos >= self::CIE10_COMPLETO ? Diagnostico::OK : Diagnostico::AVISO,
+                $codigos >= self::CIE10_COMPLETO
+                    ? "{$codigos} códigos"
+                    : "Solo el catálogo básico ({$codigos} códigos). Importa el oficial: php artisan salud:cie10 archivo.csv"]];
+        }));
+    }
+}

@@ -121,7 +121,7 @@ Como es el primer (y único) VirtualHost, responde a cualquier dirección: desde
 
    SALUD_MODO=local
    SALUD_CENTRO=CS-045          # código que el central le dio a este centro
-   SALUD_MODULOS=citas
+   SALUD_MODULOS=citas,historia  # historia = historia clínica (opcional)
 
    SALUD_RED_CLAVE=             # la entrega el central: igual en toda la red
    SALUD_SYNC_URL=              # https://… del servidor central (vacío = sin sincronización)
@@ -153,7 +153,17 @@ Las citas con QR se firman con una clave del centro que **también** tiene el ce
 - El central la genera: `php artisan salud:qr-clave --centro=CS-045` (en el servidor central) y la entrega por un medio seguro (en persona o en papel, nunca por chat o correo sin cifrar).
 - En el centro se instala: `php artisan salud:qr-clave --clave=base64:…`.
 
-### 3.6 Primera cuenta
+### 3.6 Catálogo CIE-10 (si se usa la historia clínica)
+
+La instalación trae un catálogo básico (unos 140 diagnósticos frecuentes del primer nivel). Carga el catálogo oficial completo de la CIE-10 en un CSV con dos columnas, código y descripción (`J06.9;Infección aguda de las vías respiratorias superiores`), por ejemplo el que usa el SNIS:
+
+```bat
+php artisan salud:cie10 C:\instalacion\cie10.csv
+```
+
+Acepta `;`, `,` o tabulador, con o sin encabezado, en UTF-8 o como lo guarda Excel, y códigos con o sin punto. Se puede repetir para actualizarlo: agrega y corrige, nunca borra.
+
+### 3.7 Primera cuenta
 
 ```bat
 php artisan salud:usuario director.cs045 --nombre="Nombre del Director" --rol=admin_centro
@@ -161,7 +171,7 @@ php artisan salud:usuario director.cs045 --nombre="Nombre del Director" --rol=ad
 
 Pide la contraseña dos veces (no se ve al escribir). Con esa cuenta el director crea las demás desde **Usuarios** (ventanilla, médicos, pantalla).
 
-### 3.7 Optimizar
+### 3.8 Optimizar
 
 ```bat
 php artisan optimize
@@ -242,6 +252,7 @@ El respaldo diario (23:00) guarda toda la base **cifrada** en `SALUD_RESPALDO_CA
 2. **Sobre de claves.** Escribe en papel, dentro de un sobre cerrado que guarda el director fuera del servidor:
    - `SALUD_RESPALDO_CLAVE` (sin ella **no se puede restaurar ningún respaldo**),
    - `SALUD_QR_KEY`, `APP_KEY`, las contraseñas de MariaDB (`root` y `salud_view`).
+   - **`APP_KEY` es imprescindible si se usa la historia clínica:** los textos clínicos se guardan cifrados con ella. Un respaldo restaurado sin la misma `APP_KEY` tiene las tablas, pero las consultas no se pueden leer. Nunca la cambies con `php artisan key:generate` en un centro en uso; si hay que rotarla, la anterior va en `APP_PREVIOUS_KEYS`.
 
 3. Haz el primer respaldo a mano y comprueba que se creó:
 
