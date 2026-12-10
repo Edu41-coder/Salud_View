@@ -18,11 +18,13 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Modulos\HistoriaClinica\Console\ImportarCie10;
+use Modulos\HistoriaClinica\Console\ImportarOms;
 use Modulos\HistoriaClinica\database\seeders\Cie10Seeder;
 use Modulos\HistoriaClinica\database\seeders\HistoriaDemoSeeder;
 use Modulos\HistoriaClinica\Listeners\RegistrarAtencion;
 use Modulos\HistoriaClinica\Models\Cie10;
 use Modulos\HistoriaClinica\Models\Consulta;
+use Modulos\HistoriaClinica\Models\ReferenciaOms;
 use Modulos\HistoriaClinica\Policies\ConsultaPolicy;
 use Modulos\HistoriaClinica\Services\ReportesClinicos;
 
@@ -52,9 +54,11 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/resources/views', 'historia');
 
         Gate::policy(Consulta::class, ConsultaPolicy::class);
-        Gate::define('historia.acceder', fn (User $user) => ConsultaPolicy::profesional($user) !== null);
+        // La historia: médicos y enfermería del centro. Las consultas, solo los médicos.
+        Gate::define('historia.acceder', fn (User $user) => ConsultaPolicy::personalDeSalud($user) !== null);
+        Gate::define('historia.consultas', fn (User $user) => ConsultaPolicy::profesional($user) !== null);
         // Reportes (solo cifras, sin pacientes): profesionales y administrador del centro.
-        Gate::define('historia.reportes', fn (User $user) => ConsultaPolicy::profesional($user) !== null
+        Gate::define('historia.reportes', fn (User $user) => ConsultaPolicy::personalDeSalud($user) !== null
             || ($user->centro_id !== null && $user->tieneRol(Rol::AdminCentro)));
 
         Event::listen(CitaAtendida::class, RegistrarAtencion::class);
@@ -65,13 +69,14 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
             ->group(__DIR__.'/routes/web.php');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ImportarCie10::class]);
+            $this->commands([ImportarCie10::class, ImportarOms::class]);
         }
 
-        $menu->registrar('historia', 'Historia clínica', 'Consultas con signos vitales, diagnósticos CIE-10 y receta.', 'historia.inicio', 'historia.acceder');
+        $menu->registrar('historia', 'Historia clínica', 'Consultas, preconsulta de enfermería, control prenatal y crecimiento.', 'historia.inicio', 'historia.acceder');
 
         $reportes->registrar('historia.produccion', 'Consulta externa', 'Producción de consulta externa', 'Consultas nuevas y repetidas por grupo de edad y sexo, por servicio y por profesional.', 'historia.reportes.produccion', 'historia.reportes');
         $reportes->registrar('historia.morbilidad', 'Consulta externa', 'Morbilidad (CIE-10)', 'Diagnósticos más frecuentes por grupo de edad y sexo.', 'historia.reportes.morbilidad', 'historia.reportes');
+        $reportes->registrar('historia.programas', 'Programas', 'Control prenatal y crecimiento', 'Controles prenatales (nuevos, antes del 5.º mes, 4.º control, hierro) y de crecimiento del menor de 5 años con su estado nutricional.', 'historia.reportes.programas', 'historia.reportes');
         $reportes->registrar('historia.vigilancia', 'Consulta externa', 'Vigilancia epidemiológica semanal', 'Casos de EDA, IRA, neumonía, dengue y otros eventos por semana epidemiológica.', 'historia.reportes.vigilancia', 'historia.reportes');
 
         // Consolidado municipal (Etapa 11): cifras que suben al central y se suman por municipio.
@@ -81,6 +86,8 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
             PeriodoCifras::MES, fn (string $centro, Periodo $p) => app(ReportesClinicos::class)->cifrasMorbilidad($centro, $p), 'historia::consolidado.morbilidad');
         $reportes->registrarConsolidado('historia.vigilancia', 'Consulta externa', 'Vigilancia epidemiológica semanal', 'Casos por evento y grupo de edad, y en qué centros aparecen.',
             PeriodoCifras::SEMANA, fn (string $centro, Periodo $p) => app(ReportesClinicos::class)->cifrasVigilancia($centro, $p), 'historia::consolidado.vigilancia');
+        $reportes->registrarConsolidado('historia.programas', 'Programas', 'Control prenatal y crecimiento', 'Controles prenatales y de crecimiento con estado nutricional, por centro.',
+            PeriodoCifras::MES, fn (string $centro, Periodo $p) => app(ReportesClinicos::class)->programas($centro, $p), 'historia::consolidado.programas');
 
         // Enlace «Historia clínica» en el consultorio y en la ficha del paciente.
         $acciones->registrar(fn (Paciente $paciente, User $usuario) => Gate::forUser($usuario)->allows('historia.acceder')
@@ -93,11 +100,14 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
             }
 
             $codigos = Cie10::count();
+            $oms = Schema::hasTable('hcl_oms_referencia') ? ReferenciaOms::count() : 0;
 
-            return [['Catálogo CIE-10', $codigos >= self::CIE10_COMPLETO ? Diagnostico::OK : Diagnostico::AVISO,
-                $codigos >= self::CIE10_COMPLETO
-                    ? "{$codigos} códigos"
-                    : "Solo el catálogo básico ({$codigos} códigos). Importa el oficial: php artisan salud:cie10 archivo.csv"]];
+            return [['Tablas de crecimiento OMS', $oms > 0 ? Diagnostico::OK : Diagnostico::AVISO,
+                $oms > 0 ? "{$oms} filas" : 'Sin cargar: los controles de crecimiento no tendrán puntaje Z. Importa las tablas: php artisan salud:oms archivo'],
+                ['Catálogo CIE-10', $codigos >= self::CIE10_COMPLETO ? Diagnostico::OK : Diagnostico::AVISO,
+                    $codigos >= self::CIE10_COMPLETO
+                        ? "{$codigos} códigos"
+                        : "Solo el catálogo básico ({$codigos} códigos). Importa el oficial: php artisan salud:cie10 archivo.csv"]];
         }));
     }
 }

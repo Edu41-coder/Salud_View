@@ -91,8 +91,8 @@ class PacienteTest extends TestCase
 
     public function test_busca_por_ci_y_por_nombre(): void
     {
-        Paciente::factory()->create(['ci' => '5551234', 'nombres' => 'Wara', 'apellido_paterno' => 'Condori']);
-        Paciente::factory()->create(['ci' => '9998887', 'nombres' => 'Pedro', 'apellido_paterno' => 'Vaca']);
+        Paciente::factory()->create(['ci' => '5551234', 'nombres' => 'Wara', 'apellido_paterno' => 'Condori', 'apellido_materno' => 'Huanca']);
+        Paciente::factory()->create(['ci' => '9998887', 'nombres' => 'Pedro', 'apellido_paterno' => 'Vaca', 'apellido_materno' => 'Rojas']);
 
         $this->actingAs($this->ventanilla);
 

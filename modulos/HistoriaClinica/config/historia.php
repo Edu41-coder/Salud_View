@@ -31,4 +31,10 @@ return [
     /* Causas que muestra en pantalla el reporte de morbilidad (el CSV las trae todas). */
     'morbilidad_en_pantalla' => 20,
 
+    /*
+    | Control prenatal (Etapa 12): el primer control es «precoz» si la edad gestacional es
+    | menor a estos días (140 = antes de las 20 semanas, antes del 5.º mes, como en el SNIS).
+    */
+    'prenatal_precoz_dias' => 140,
+
 ];

@@ -83,6 +83,14 @@ class DemoSeeder extends Seeder
             );
         }
 
+        // Enfermería (Etapa 12): preconsulta, control prenatal y crecimiento.
+        $enfermera = $this->cuenta('enf.ticona', 'Carmen Ticona Huanca', Rol::Enfermeria, $centro);
+        Personal::firstOrCreate(
+            ['centro_id' => $centro->id, 'ci' => '8901256'],
+            ['user_id' => $enfermera->id, 'nombres' => 'Carmen', 'apellidos' => 'Ticona Huanca', 'profesion' => Profesion::Enfermeria,
+                'matricula_profesional' => 'LP-E-1256', 'activo' => true],
+        );
+
         if (Paciente::count() === 0) {
             Paciente::factory()->count(45)->create(['centro_registro_id' => $centro->id]);
             Paciente::factory()->sinDocumento()->count(5)->create(['centro_registro_id' => $centro->id]);
@@ -104,6 +112,7 @@ class DemoSeeder extends Seeder
             ['ventanilla', 'Admisión'],
             ['pantalla', 'Pantalla de turnos'],
             ['dra.mamani, dr.condori, dra.vargas, dr.choque', 'Médicos'],
+            ['enf.ticona', 'Enfermería'],
         ]);
     }
 

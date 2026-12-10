@@ -1,6 +1,6 @@
 # CLAUDE.md — Salud View
 
-Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10) y el **consolidado municipal** en el central (Etapa 11).
+Sistema **modular** de gestión para centros de salud públicos de Bolivia (1er y 2do nivel), pensado para venderse a **municipios** (cliente piloto) y luego a SEDES y cajas de salud. Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación por QR firmado que funciona sin internet. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** en el central (Etapa 11) y la **Historia Clínica v2** con enfermería (Etapa 12).
 
 - Plan por etapas y estado actual: [docs/ETAPAS.md](docs/ETAPAS.md). Antes de empezar una tarea, revisa en qué etapa estamos y no adelantes trabajo de etapas futuras sin pedirlo.
 - Mapa de la base de datos: [docs/MODELO_DATOS.md](docs/MODELO_DATOS.md) (se crea en la Etapa 0). Mantenlo al día cuando cambie una migración.
@@ -139,6 +139,7 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 - **Textos clínicos cifrados** con el cast `encrypted` (`APP_KEY`). Ningún registro de la historia se sincroniza con el central; solo las cifras de sus reportes (Etapa 11). Cada lectura se audita a mano (`ver-historia`, `ver`, `imprimir-receta`).
 - Escucha `CitaAtendida` (`Listeners/RegistrarAtencion`): vincula la consulta escrita hoy para ese paciente con la cita o deja un borrador pendiente. Al cerrar con receta emite `App\Events\RecetaEmitida`.
 - CIE-10 en `hcl_cie10`: básico en `database/seeders/cie10-basico.csv` (dato base) y `salud:cie10 archivo.csv` para el oficial.
+- **Etapa 12 (enfermería):** rol `enfermeria` con su `Personal` activo en el centro (`ConsultaPolicy::personalDeSalud`, Gate `historia.acceder`); las consultas médicas son solo del rol `medico` (`ConsultaPolicy::profesional`, Gate `historia.consultas`). `Services/Preconsultas` (sus signos pasan a la consulta de ese día al abrirla o al recibir `CitaAtendida`), `Services/ControlesPrenatales` (FPP = FUM + 280, edad gestacional en días) y `Services/ControlesCrecimiento` con `PuntajeZ` (LMS de la OMS, corrección de 0,7 cm y más allá de ±3 DE). Las tablas de la OMS **no se incluyen ni se inventan**: se importan con `salud:oms`; sin ellas el puntaje queda en null.
 
 ### Farmacia (Etapa 9)
 
@@ -151,7 +152,7 @@ SALUD_CENTRO=CS-045  # solo en modo local: código del centro
 
 - **Cada módulo calcula sus reportes** sobre sus propias tablas y los registra en `App\Support\Reportes` (`registrar(clave, grupo, nombre, descripcion, ruta, permiso)`); la página `/reportes` del núcleo lista los que el usuario puede ver.
 - Piezas comunes: `App\Enums\GrupoEtario` (grupos de edad del SNIS, edad a la fecha de la atención), `App\Support\SemanaEpidemiologica` (domingo a sábado), `App\Support\Periodo` (desde/hasta de la consulta, mes en curso por defecto, máximo un año), `App\Support\Csv` (para Excel: `;`, coma decimal, BOM) y el componente `x-periodo`. La descarga es la misma ruta con `?formato=csv`.
-- **Solo cifras:** nunca nombres, documentos ni textos clínicos. Historia Clínica (`ReportesClinicos`, Gate `historia.reportes`: profesionales y `admin_centro`) cuenta solo consultas cerradas; los eventos de vigilancia y sus rangos CIE-10 están en `modulos/HistoriaClinica/config/historia.php`. Farmacia (`ReporteMovimiento`) saca los saldos del kárdex.
+- **Solo cifras:** nunca nombres, documentos ni textos clínicos. Historia Clínica (`ReportesClinicos`, Gate `historia.reportes`: médicos, enfermería y `admin_centro`) cuenta solo consultas cerradas (y en «programas», los controles prenatales y de crecimiento); los eventos de vigilancia y sus rangos CIE-10 están en `modulos/HistoriaClinica/config/historia.php`. Farmacia (`ReporteMovimiento`) saca los saldos del kárdex.
 
 ### Consolidado municipal (Etapa 11)
 
@@ -213,7 +214,7 @@ Reglas:
 - **Idioma:** los nombres del dominio, la interfaz, los comentarios y los mensajes de commit van en español (`Cita`, `Cupo`, `Turno`, `Paciente`, `Centro`). Lo propio de Laravel (`create`, `store`, `HasUuids`) se mantiene en inglés.
 - **Glosario:** *centro* = establecimiento de salud; *servicio* = especialidad o consultorio; *cupo* = espacio de atención en una agenda; *cita* = cupo asignado a un paciente; *turno* = número en la cola del día (p. ej. `A-015`); *ficha* = término popular para cita o turno (úsalo en la interfaz para el paciente).
 - **Estructura:** lógica de negocio en `Services/` y controladores delgados. Validación con Form Requests. Autorización con Policies.
-- **Roles** (`spatie/laravel-permission`, enum `App\Enums\Rol`): `admin_central`, `admin_centro`, `admision` (ventanilla), `medico`, `pantalla` (solo lectura de cola), `farmacia`, `municipio` (solo en el central: consolidado de su municipio, con `ambito_departamento` y `ambito_municipio` en `users`; `Rol::sinCentro()`). Cada módulo puede agregar permisos propios. Un rol nuevo se agrega al enum y lo crea en las instalaciones en uso la migración `crear_roles_nuevos` (en una base nueva, `RolesSeeder`).
+- **Roles** (`spatie/laravel-permission`, enum `App\Enums\Rol`): `admin_central`, `admin_centro`, `admision` (ventanilla), `medico`, `enfermeria`, `pantalla` (solo lectura de cola), `farmacia`, `municipio` (solo en el central: consolidado de su municipio, con `ambito_departamento` y `ambito_municipio` en `users`; `Rol::sinCentro()`). Cada módulo puede agregar permisos propios. Un rol nuevo se agrega al enum y lo crea en las instalaciones en uso la migración `crear_roles_nuevos` (en una base nueva, `RolesSeeder`).
 - **Datos por centro:** todo lo que pertenece a un centro lleva `centro_id`. Su Policy extiende `App\Policies\PoliticaDeCentro` (solo el `admin_centro` de ese mismo centro), y los controladores filtran siempre por `$request->user()->centro_id`. Los pacientes son la excepción: se comparten entre centros.
 - **Auditoría:** los modelos con datos de personas o de configuración usan el trait `App\Models\Concerns\Auditable`. Las consultas de datos sensibles se registran a mano con `Auditoria::registrar('ver', $modelo)`. Nunca se guardan valores, solo nombres de campos.
 - **Catálogos fijos** (departamentos, tipos de centro, profesiones, idiomas, sexo, roles) son enums en `app/Enums` con el trait `ConEtiquetas` (`etiqueta()`, `opciones()`, `valores()`). No repitas sus etiquetas en las vistas.
@@ -243,6 +244,7 @@ php artisan salud:respaldo       # respaldo cifrado de la base (--generar-clave 
 php artisan salud:restaurar archivo.sql.gz.cif  # restaurar (--base=otra, --descifrar-en=archivo.sql.gz)
 php artisan salud:cie10 cie10.csv  # cargar o actualizar el catálogo CIE-10 oficial (sin archivo: el básico)
 php artisan salud:liname liname.csv  # cargar o actualizar el catálogo de medicamentos (sin archivo: el básico)
+php artisan salud:oms tabla.txt --indicador=peso_edad --sexo=F  # importar una tabla LMS de la OMS (o un CSV indicador;sexo;x;l;m;s)
 php artisan salud:cifras         # (centro) calcular las cifras del consolidado municipal (--meses=2 --semanas=3)
 ```
 

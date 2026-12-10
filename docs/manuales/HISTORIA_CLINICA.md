@@ -1,13 +1,13 @@
 # Manual de la historia clínica (médico) — Salud View
 
-Para médicos, odontólogos, enfermeras y demás profesionales que atienden. Entra a **Historia clínica** desde el inicio. Solo la ven los profesionales del centro: tu cuenta tiene que tener el rol **médico** y estar vinculada a tu ficha de **Personal** (lo hace el administrador).
+Para médicos, odontólogos y demás profesionales que escriben la consulta. Entra a **Historia clínica** desde el inicio. Solo la ven los profesionales del centro: tu cuenta tiene que tener el rol **médico** y estar vinculada a tu ficha de **Personal** (lo hace el administrador). Enfermería tiene su propio rol y su [manual](ENFERMERIA.md).
 
 ## Registrar una consulta
 
 Desde el consultorio: cuando el paciente está en atención, pulsa **Historia clínica ↗** (se abre en otra pestaña, así la cola sigue a la vista). O busca al paciente en **Historia clínica** por CI o por nombre.
 
 1. **Nueva consulta** (si ya la empezaste hoy: **Continuar la consulta de hoy**).
-2. **Signos vitales**: los que tomaste. El IMC se calcula solo con el peso y la talla.
+2. **Signos vitales**: los que tomaste. El IMC se calcula solo con el peso y la talla. Si enfermería tomó hoy la **preconsulta**, sus signos ya aparecen cargados (con su nombre, la hora y su nota, en un aviso celeste); corrígelos si hace falta.
 3. **Motivo de consulta** (obligatorio para cerrar), **enfermedad actual** y **examen físico**.
 4. **Diagnósticos (CIE-10)**: escribe el código (`J06`) o el nombre (`faringitis`) y elige de la lista. Marca cuál es el **principal** y si es **presuntivo** o **definitivo**. Hace falta al menos uno para cerrar.
 5. **Plan y tratamiento** y, si corresponde, la **receta**: **+ Agregar medicamento** (nombre, concentración y forma; cantidad; indicaciones).
@@ -26,20 +26,26 @@ Las **alergias** del paciente aparecen en rojo arriba de la consulta. Se cargan 
 
 Al pulsar **Finalizar atención** en el consultorio, la consulta queda vinculada a la cita. Si no escribiste nada para ese paciente, queda un borrador pendiente en **Consultas sin cerrar**: complétalo y ciérralo el mismo día. Un borrador vacío se puede **descartar**.
 
+## Control prenatal y crecimiento
+
+En la historia de una paciente aparece la tarjeta **Control prenatal**, y en la de un menor de 5 años, **Crecimiento** (con el puntaje Z y las gráficas de la OMS). Los registra normalmente enfermería, pero también puedes hacerlo tú: ver el [manual de enfermería](ENFERMERIA.md).
+
 ## Quién ve qué
 
-- Las consultas **cerradas** las ven todos los profesionales del centro; los **borradores**, solo su autor.
+- Las consultas **cerradas** las ven todos los médicos del centro; los **borradores**, solo su autor.
+- Enfermería ve los antecedentes, las preconsultas, los embarazos y el crecimiento, pero **no** las consultas médicas.
 - Ventanilla, pantalla y administración **no** ven la historia clínica.
 - Cada vez que alguien abre una historia, una consulta o imprime una receta, queda anotado en la bitácora (quién y cuándo, sin el contenido).
 - La historia queda en el servidor del centro: no se envía al servidor central. Al central solo van **cifras** de los reportes (cuántas consultas, por edad, sexo y diagnóstico), sin nombres ni textos.
 
 ## Reportes para el SNIS
 
-En el menú **Reportes** (los ven los profesionales y el administrador del centro, solo con cifras):
+En el menú **Reportes** (los ven los médicos, enfermería y el administrador del centro, solo con cifras):
 
 - **Producción de consulta externa:** consultas **nuevas** (la primera del año del paciente en el centro) y **repetidas**, por grupo de edad y sexo, por servicio y por profesional.
 - **Morbilidad (CIE-10):** los diagnósticos más frecuentes por grupo de edad. Por defecto cuenta el diagnóstico **principal** de cada consulta; con «Incluir diagnósticos secundarios», todos.
 - **Vigilancia epidemiológica semanal:** casos de EDA, IRA, neumonía, dengue, Chagas, tuberculosis y otros eventos en la semana epidemiológica (domingo a sábado). Por defecto muestra la semana pasada, que es la que se notifica.
+- **Control prenatal y crecimiento:** controles prenatales y de crecimiento del menor de 5 años, con su estado nutricional.
 
 Solo cuentan las consultas **cerradas**: cierra los borradores antes de sacar el informe. La edad se calcula a la fecha de la consulta. **Descargar para Excel (CSV)** baja el detalle completo para copiarlo al formulario del SNIS.
 

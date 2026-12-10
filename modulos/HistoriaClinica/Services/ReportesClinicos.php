@@ -152,6 +152,96 @@ class ReportesClinicos
     }
 
     /**
+     * Programas de enfermería (Etapa 12): control prenatal y control de crecimiento del
+     * menor de 5 años. Todas las cifras son mapas sumables (sirven tal cual al consolidado).
+     *
+     * @return array{prenatal: array<string, mixed>, crecimiento: array<string, mixed>}
+     */
+    public function programas(string $centroId, Periodo $periodo): array
+    {
+        $desde = $periodo->desde->toDateString();
+        $hasta = $periodo->hasta->toDateString();
+
+        $prenatales = DB::table('hcl_controles_prenatales as c')
+            ->join('hcl_embarazos as e', 'e.id', '=', 'c.embarazo_id')
+            ->join('pacientes as p', 'p.id', '=', 'e.paciente_id')
+            ->where('c.centro_id', $centroId)
+            ->whereBetween('c.fecha', [$desde, $hasta])
+            ->get(['c.embarazo_id', 'c.fecha', 'c.numero', 'c.edad_gestacional', 'c.hierro', 'e.riesgo', 'p.fecha_nacimiento']);
+
+        $nuevas = $prenatales->where('numero', 1);
+        $precoz = (int) config('historia.prenatal_precoz_dias', 140);
+
+        $prenatal = [
+            'controles' => $prenatales->count(),
+            'nuevas' => $nuevas->count(),
+            'nuevas_precoz' => $nuevas->filter(fn (object $c) => $c->edad_gestacional < $precoz)->count(),
+            'cuarto_control' => $prenatales->where('numero', 4)->count(),
+            'con_hierro' => $prenatales->filter(fn (object $c) => (bool) $c->hierro)->count(),
+            'alto_riesgo' => $prenatales->where('riesgo', 'alto')->unique('embarazo_id')->count(),
+            'nuevas_por_edad' => $nuevas->countBy(fn (object $c) => GrupoEtario::para(
+                CarbonImmutable::parse($c->fecha_nacimiento), CarbonImmutable::parse($c->fecha))->value)->all(),
+        ];
+
+        $controles = DB::table('hcl_controles_crecimiento')
+            ->where('centro_id', $centroId)
+            ->whereBetween('fecha', [$desde, $hasta])
+            ->get(['id', 'paciente_id', 'fecha', 'edad_dias', 'z_peso_edad', 'z_talla_edad', 'z_peso_talla']);
+
+        // Nuevo = primer control del niño en el año en este centro.
+        $primeros = DB::table('hcl_controles_crecimiento')
+            ->where('centro_id', $centroId)
+            ->whereIn('paciente_id', $controles->pluck('paciente_id')->unique())
+            ->whereBetween('fecha', [$periodo->desde->startOfYear()->toDateString(), $hasta])
+            ->orderBy('fecha')->orderBy('created_at')->orderBy('id')
+            ->get(['id', 'paciente_id', 'fecha'])
+            ->groupBy(fn (object $c) => $c->paciente_id.'|'.substr((string) $c->fecha, 0, 4))
+            ->map(fn (Collection $g) => $g->first()->id)
+            ->flip();
+
+        $porEdad = [];
+        foreach ($controles as $c) {
+            $grupo = match (true) {
+                $c->edad_dias < 365 => 'menor_1',
+                $c->edad_dias < 730 => 'de_1',
+                default => 'de_2_a_4',
+            };
+            $tipo = isset($primeros[$c->id]) ? 'nuevos' : 'repetidos';
+            $porEdad[$grupo][$tipo] = ($porEdad[$grupo][$tipo] ?? 0) + 1;
+        }
+
+        $menor = fn (?string $z, float $limite) => $z !== null && (float) $z < $limite;
+
+        return [
+            'prenatal' => $prenatal,
+            'crecimiento' => [
+                'controles' => $controles->count(),
+                'por_edad' => $porEdad,
+                'peso_talla' => $controles->countBy(fn (object $c) => self::nutricion($c->z_peso_talla))->all(),
+                'talla_baja' => $controles->filter(fn (object $c) => $menor($c->z_talla_edad, -2))->count(),
+                'bajo_peso' => $controles->filter(fn (object $c) => $menor($c->z_peso_edad, -2))->count(),
+            ],
+        ];
+    }
+
+    /** Estado nutricional por peso para la talla (OMS), como clave de las cifras. */
+    public static function nutricion(int|float|string|null $z): string
+    {
+        if ($z === null) {
+            return 'sin_referencia';
+        }
+        $z = (float) $z;
+
+        return match (true) {
+            $z < -3 => 'desnutricion_grave',
+            $z < -2 => 'desnutricion_moderada',
+            $z > 3 => 'obesidad',
+            $z > 2 => 'sobrepeso',
+            default => 'normal',
+        };
+    }
+
+    /**
      * ¿El código CIE-10 entra en alguno de los patrones? «A00-A09» compara la categoría
      * de tres caracteres; «B57» o «U07.1» toman el código y sus subcategorías.
      *

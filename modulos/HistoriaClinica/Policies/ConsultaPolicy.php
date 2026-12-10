@@ -15,6 +15,9 @@ use Modulos\HistoriaClinica\Models\Consulta;
  * - Una consulta cerrada la ve cualquier profesional del centro.
  * - Un borrador solo lo ve y lo edita su autor.
  * - Las aclaraciones las agrega el autor de la consulta.
+ *
+ * Enfermería (Etapa 12) entra a la historia para la preconsulta, el control prenatal y el
+ * de crecimiento, pero no lee las consultas médicas.
  */
 class ConsultaPolicy
 {
@@ -24,6 +27,21 @@ class ConsultaPolicy
     public static function profesional(User $user): ?Personal
     {
         if ($user->centro_id === null || ! $user->tieneRol(Rol::Medico)) {
+            return null;
+        }
+
+        $personal = $user->personal;
+
+        return $personal && $personal->activo && $personal->centro_id === $user->centro_id ? $personal : null;
+    }
+
+    /**
+     * Personal de salud del centro que usa la historia: médico o enfermería, con su ficha
+     * de personal activa en ese centro.
+     */
+    public static function personalDeSalud(User $user): ?Personal
+    {
+        if ($user->centro_id === null || ! $user->tieneRol(Rol::Medico, Rol::Enfermeria)) {
             return null;
         }
 

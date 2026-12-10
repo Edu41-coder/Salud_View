@@ -42,6 +42,11 @@ erDiagram
     hcl_recetas ||--o{ hcl_receta_items : contiene
     hcl_consultas ||--o{ hcl_aclaraciones : "se aclara con"
     hcl_recetas ||--o| far_recetas : "RecetaEmitida"
+    pacientes ||--o{ hcl_preconsultas : tiene
+    hcl_preconsultas |o--o| hcl_consultas : "pasa a"
+    pacientes ||--o{ hcl_embarazos : tiene
+    hcl_embarazos ||--o{ hcl_controles_prenatales : tiene
+    pacientes ||--o{ hcl_controles_crecimiento : tiene
     pacientes ||--o{ far_recetas : recibe
     far_recetas ||--o{ far_receta_items : contiene
     far_recetas ||--o{ far_dispensaciones : "se entrega en"
@@ -156,7 +161,7 @@ Tabla de Laravel (id numérico), ampliada con:
 
 ### Roles y permisos — Etapa 1
 Tablas de `spatie/laravel-permission` 8.x (MIT), sin equipos (`teams`): `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`.
-Roles: `admin_central`, `admin_centro`, `admision`, `medico`, `pantalla`, `farmacia` (Etapa 9) y `municipio` (Etapa 11, solo en el central).
+Roles: `admin_central`, `admin_centro`, `admision`, `medico`, `pantalla`, `farmacia` (Etapa 9), `municipio` (Etapa 11, solo en el central) y `enfermeria` (Etapa 12).
 
 ### `auditoria` — Etapa 1
 Quién vio o cambió qué. Indispensable para la futura Historia Clínica.
@@ -417,6 +422,52 @@ Notas del autor sobre una consulta cerrada; lo escrito antes no cambia.
 | created_at | timestamp | |
 
 Auditoría: crear y editar consultas, antecedentes y aclaraciones (solo nombres de campos), más `ver-historia` (pacientes), `ver` e `imprimir-receta` (hcl_consultas).
+
+### `hcl_preconsultas` 🔒 — Etapa 12
+Signos vitales que toma enfermería antes de la consulta. Los que la consulta no tenga se copian a ella al abrirla ese mismo día.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id, paciente_id, personal_id | uuid | FK (personal = quien la tomó) |
+| tomada_en | datetime | Índices (centro_id, tomada_en) y (paciente_id, tomada_en) |
+| presion_sistolica … talla | | Las mismas columnas de signos que `hcl_consultas` |
+| nota 🔒 | text | Lo que refiere el paciente. Nullable |
+| consulta_id | uuid | FK → hcl_consultas, única, nullable: la consulta a la que pasó |
+| created_at, updated_at | timestamp | |
+
+### `hcl_embarazos` y `hcl_controles_prenatales` 🔒 — Etapa 12
+
+| Tabla | Columnas |
+|---|---|
+| `hcl_embarazos` | id, centro_id, paciente_id, personal_id (quien lo captó), fum date (nullable), fpp date, gestas, partos, cesareas, abortos, riesgo (`bajo`, `alto`), factores_riesgo 🔒, estado (`en_curso`, `terminado`), terminado_en, desenlace (`parto`, `cesarea`, `aborto`, `referida`, `otro`), timestamps |
+| `hcl_controles_prenatales` | id, embarazo_id (FK), centro_id, personal_id, fecha, numero (único por embarazo), edad_gestacional (días, desde la FUM o FPP − 280), peso, presion_sistolica, presion_diastolica, altura_uterina, fcf, presentacion (`cefalica`, `podalica`, `transversa`), movimientos_fetales (nullable), edema, hierro, observaciones 🔒, timestamps |
+
+### `hcl_controles_crecimiento` 🔒 — Etapa 12
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| centro_id, paciente_id, personal_id | uuid | FK |
+| fecha | date | |
+| edad_dias | smallint | A la fecha del control (hasta 1856, 5 años) |
+| peso, talla, perimetro_cefalico | decimal | kg, cm, cm (perímetro nullable) |
+| medicion | varchar(10) | `acostado` (longitud) o `de_pie` (estatura) |
+| z_peso_edad, z_talla_edad, z_peso_talla | decimal(4,2) | Puntaje Z de la OMS; null si no hay tablas importadas |
+| observaciones 🔒 | text | |
+| created_at, updated_at | timestamp | |
+
+### `hcl_oms_referencia` — Etapa 12
+Tablas LMS de los patrones de crecimiento de la OMS, importadas con `salud:oms` (no vienen con el sistema). Clave primaria (indicador, sexo, x).
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| indicador | varchar(15) | `peso_edad`, `talla_edad` (x = edad en días), `peso_longitud`, `peso_estatura` (x = cm) |
+| sexo | char(1) | `F`, `M` |
+| x | decimal(6,1) | |
+| l, m, s | decimal | Parámetros LMS |
+
+Auditoría (Etapa 12): crear y editar preconsultas, embarazos y controles (solo nombres de campos), `ver` (hcl_embarazos) y `ver-crecimiento` (pacientes).
 
 ---
 

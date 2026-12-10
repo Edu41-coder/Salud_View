@@ -15,6 +15,7 @@ use Modulos\HistoriaClinica\Models\Antecedentes;
 use Modulos\HistoriaClinica\Models\Cie10;
 use Modulos\HistoriaClinica\Models\Consulta;
 use Modulos\HistoriaClinica\Models\Diagnostico;
+use Modulos\HistoriaClinica\Models\Preconsulta;
 use Modulos\HistoriaClinica\Models\RecetaItem;
 use Modulos\HistoriaClinica\Policies\ConsultaPolicy;
 use Modulos\HistoriaClinica\Services\RegistroConsultas;
@@ -28,7 +29,7 @@ class ConsultaController extends Controller
 
     public function store(Request $request, Paciente $paciente): RedirectResponse
     {
-        $this->authorize('historia.acceder');
+        $this->authorize('historia.consultas');
 
         $consulta = $this->registro->abrir($paciente, ConsultaPolicy::profesional($request->user()));
 
@@ -56,6 +57,7 @@ class ConsultaController extends Controller
 
         return view('historia::consultas.editar', [
             'consulta' => $consulta,
+            'preconsulta' => Preconsulta::with('personal')->where('consulta_id', $consulta->id)->first(),
             'antecedentes' => Antecedentes::where('paciente_id', $consulta->paciente_id)->first(),
             'diagnosticos' => $this->diagnosticosDelFormulario($consulta),
             'principal' => (int) old('principal', max(0, $consulta->diagnosticos->search(fn (Diagnostico $d) => $d->principal))),

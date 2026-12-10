@@ -15,6 +15,7 @@ enum Rol: string
     case Medico = 'medico';
     case Pantalla = 'pantalla';
     case Farmacia = 'farmacia';
+    case Enfermeria = 'enfermeria';
     case Municipio = 'municipio';
 
     public function etiqueta(): string
@@ -26,6 +27,7 @@ enum Rol: string
             self::Medico => 'Médico/a',
             self::Pantalla => 'Pantalla de turnos',
             self::Farmacia => 'Farmacia',
+            self::Enfermeria => 'Enfermería',
             self::Municipio => 'Responsable municipal de salud',
         };
     }
@@ -47,6 +49,6 @@ enum Rol: string
      */
     public static function asignablesPorCentro(): array
     {
-        return [self::AdminCentro, self::Admision, self::Medico, self::Pantalla, self::Farmacia];
+        return [self::AdminCentro, self::Admision, self::Medico, self::Enfermeria, self::Pantalla, self::Farmacia];
     }
 }

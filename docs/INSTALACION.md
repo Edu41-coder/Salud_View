@@ -163,6 +163,19 @@ php artisan salud:cie10 C:\instalacion\cie10.csv
 
 Acepta `;`, `,` o tabulador, con o sin encabezado, en UTF-8 o como lo guarda Excel, y códigos con o sin punto. Se puede repetir para actualizarlo: agrega y corrige, nunca borra.
 
+#### Tablas de crecimiento de la OMS
+
+Para el **puntaje Z** del control de crecimiento hacen falta las tablas LMS de los patrones de crecimiento infantil de la OMS. No vienen con Salud View (son datos de referencia clínica y deben venir de la fuente oficial): descarga de la página de la OMS sobre los patrones de crecimiento infantil las **tablas expandidas** (por día de edad o por centímetro, con las columnas L, M y S) de niñas y niños (guárdalas como texto o CSV si vienen en Excel), e impórtalas una por una:
+
+```bat
+php artisan salud:oms C:\instalacion\oms\peso-edad-ninas.txt --indicador=peso_edad --sexo=F
+php artisan salud:oms C:\instalacion\oms\talla-edad-ninos.txt --indicador=talla_edad --sexo=M
+php artisan salud:oms C:\instalacion\oms\peso-longitud-ninas.txt --indicador=peso_longitud --sexo=F
+php artisan salud:oms C:\instalacion\oms\peso-estatura-ninos.txt --indicador=peso_estatura --sexo=M
+```
+
+Son 4 indicadores × 2 sexos = 8 archivos (peso para la edad, longitud/talla para la edad, peso para la longitud y peso para la estatura). También acepta un CSV único con las columnas `indicador;sexo;x;l;m;s`. Repetir la importación reemplaza las filas, no las duplica. Sin las tablas, los controles se guardan sin puntaje y `salud:verificar` lo avisa.
+
 ### 3.7 Catálogo de medicamentos (si se usa la farmacia)
 
 Viene un catálogo básico (unos 40 medicamentos del primer nivel, sin código). Para cargar la LINAME completa, prepara un CSV con las columnas `codigo;nombre_generico;concentracion;forma_farmaceutica;unidad`:

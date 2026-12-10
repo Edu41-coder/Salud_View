@@ -2,6 +2,7 @@
 
 namespace Modulos\HistoriaClinica\Http\Controllers;
 
+use App\Enums\Sexo;
 use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
 use App\Models\Paciente;
@@ -13,11 +14,16 @@ use Modulos\HistoriaClinica\Enums\EstadoConsulta;
 use Modulos\HistoriaClinica\Http\Requests\AntecedentesRequest;
 use Modulos\HistoriaClinica\Models\Antecedentes;
 use Modulos\HistoriaClinica\Models\Consulta;
+use Modulos\HistoriaClinica\Models\ControlCrecimiento;
+use Modulos\HistoriaClinica\Models\Embarazo;
+use Modulos\HistoriaClinica\Models\Preconsulta;
 use Modulos\HistoriaClinica\Policies\ConsultaPolicy;
+use Modulos\HistoriaClinica\Services\ControlesCrecimiento;
 
 /**
- * Búsqueda del paciente, su historia (antecedentes y consultas) y los pendientes del
- * profesional. Cada vez que se abre una historia queda anotado en la auditoría.
+ * Búsqueda del paciente, su historia (antecedentes, consultas, preconsultas, embarazos y
+ * crecimiento) y los pendientes del profesional. Enfermería ve todo menos las consultas.
+ * Cada vez que se abre una historia queda anotado en la auditoría.
  */
 class HistoriaController extends Controller
 {
@@ -25,19 +31,25 @@ class HistoriaController extends Controller
     {
         $this->authorize('historia.acceder');
 
-        $profesional = ConsultaPolicy::profesional($request->user());
+        $usuario = $request->user();
+        $personal = ConsultaPolicy::personalDeSalud($usuario);
+        $profesional = ConsultaPolicy::profesional($usuario);
         $busqueda = trim((string) $request->query('q'));
 
         return view('historia::inicio', [
-            'profesional' => $profesional,
+            'personal' => $personal,
+            'esMedico' => $profesional !== null,
             'busqueda' => $busqueda,
             'pacientes' => $busqueda === '' ? collect() : Paciente::buscar($busqueda)->orderBy('apellido_paterno')->orderBy('nombres')->limit(25)->get(),
-            'pendientes' => Consulta::with(['paciente', 'servicio'])
+            'pendientes' => $profesional ? Consulta::with(['paciente', 'servicio'])
                 ->where('personal_id', $profesional->id)->where('estado', EstadoConsulta::Borrador)
-                ->orderBy('atendida_en')->get(),
-            'recientes' => Consulta::with(['paciente', 'diagnosticos.cie10'])
+                ->orderBy('atendida_en')->get() : collect(),
+            'recientes' => $profesional ? Consulta::with(['paciente', 'diagnosticos.cie10'])
                 ->where('personal_id', $profesional->id)->where('estado', EstadoConsulta::Cerrada)
-                ->latest('cerrada_en')->limit(10)->get(),
+                ->latest('cerrada_en')->limit(10)->get() : collect(),
+            'preconsultasHoy' => Preconsulta::with('paciente')
+                ->where('centro_id', $usuario->centro_id)->whereDate('tomada_en', today())
+                ->latest('tomada_en')->get(),
         ]);
     }
 
@@ -49,20 +61,35 @@ class HistoriaController extends Controller
         $profesional = ConsultaPolicy::profesional($usuario);
         Auditoria::registrar('ver-historia', $paciente);
 
-        // Del centro: las cerradas de todos y los borradores propios.
-        $consultas = Consulta::with(['personal', 'servicio', 'diagnosticos.cie10', 'receta'])
+        // Del centro: las cerradas de todos y los borradores propios. Enfermería no lee consultas.
+        $consultas = $profesional ? Consulta::with(['personal', 'servicio', 'diagnosticos.cie10', 'receta'])
             ->where('paciente_id', $paciente->id)
             ->where('centro_id', $usuario->centro_id)
             ->where(fn (Builder $q) => $q->where('estado', EstadoConsulta::Cerrada)->orWhere('personal_id', $profesional->id))
             ->latest('atendida_en')
-            ->paginate(15);
+            ->paginate(15) : null;
+
+        $menorDeCinco = $paciente->fecha_nacimiento !== null
+            && $paciente->fecha_nacimiento->diffInDays(today()) <= ControlesCrecimiento::EDAD_MAXIMA_DIAS;
 
         return view('historia::paciente', [
             'paciente' => $paciente,
+            'esMedico' => $profesional !== null,
             'antecedentes' => Antecedentes::where('paciente_id', $paciente->id)->first(),
             'consultas' => $consultas,
-            'borradorDeHoy' => $consultas->getCollection()->first(fn (Consulta $c) => ! $c->estaCerrada()
+            'borradorDeHoy' => $consultas?->getCollection()->first(fn (Consulta $c) => ! $c->estaCerrada()
                 && $c->personal_id === $profesional->id && $c->atendida_en->isToday()),
+            'preconsultas' => Preconsulta::with('personal')
+                ->where('paciente_id', $paciente->id)->where('centro_id', $usuario->centro_id)
+                ->latest('tomada_en')->limit(5)->get(),
+            'embarazos' => $paciente->sexo === Sexo::Femenino
+                ? Embarazo::withCount('controles')->where('paciente_id', $paciente->id)->where('centro_id', $usuario->centro_id)
+                    ->latest('fpp')->limit(5)->get()
+                : null,
+            'crecimiento' => $menorDeCinco
+                ? ControlCrecimiento::where('paciente_id', $paciente->id)->where('centro_id', $usuario->centro_id)->latest('fecha')->first()
+                : null,
+            'menorDeCinco' => $menorDeCinco,
         ]);
     }
 

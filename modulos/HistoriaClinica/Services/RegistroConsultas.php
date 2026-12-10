@@ -25,6 +25,8 @@ use Modulos\HistoriaClinica\Models\Receta;
  */
 class RegistroConsultas
 {
+    public function __construct(private readonly Preconsultas $preconsultas) {}
+
     /**
      * Borrador del profesional para el paciente hoy, o uno nuevo.
      */
@@ -37,7 +39,7 @@ class RegistroConsultas
             ->latest('atendida_en')
             ->first();
 
-        return $hoy ?? Consulta::create([
+        $consulta = $hoy ?? Consulta::create([
             'centro_id' => $profesional->centro_id,
             'paciente_id' => $paciente->id,
             'personal_id' => $profesional->id,
@@ -46,6 +48,11 @@ class RegistroConsultas
             'primera_vez' => $this->esPrimeraVez($paciente->id, $profesional->centro_id),
             'estado' => EstadoConsulta::Borrador,
         ]);
+
+        // Los signos que tomó enfermería hoy pasan a la consulta.
+        $this->preconsultas->aplicar($consulta);
+
+        return $consulta;
     }
 
     /**
@@ -69,11 +76,12 @@ class RegistroConsultas
         try {
             if ($deHoy) {
                 $deHoy->update(['cita_id' => $citaId, 'servicio_id' => $deHoy->servicio_id ?? $servicioId]);
+                $this->preconsultas->aplicar($deHoy);
 
                 return $deHoy;
             }
 
-            return Consulta::create([
+            $consulta = Consulta::create([
                 'centro_id' => $centroId,
                 'paciente_id' => $pacienteId,
                 'personal_id' => $personalId,
@@ -83,6 +91,9 @@ class RegistroConsultas
                 'primera_vez' => $this->esPrimeraVez($pacienteId, $centroId),
                 'estado' => EstadoConsulta::Borrador,
             ]);
+            $this->preconsultas->aplicar($consulta);
+
+            return $consulta;
         } catch (UniqueConstraintViolationException) {
             // Dos avisos de la misma cita a la vez: el otro ya la registró.
             return Consulta::withTrashed()->where('cita_id', $citaId)->first();

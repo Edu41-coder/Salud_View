@@ -44,10 +44,10 @@ class ConsolidadoTest extends TestCase
 
         $this->artisan('salud:cifras')->assertSuccessful();
 
-        // 3 reportes mensuales × 2 meses + vigilancia × 3 semanas.
-        $this->assertSame(9, Cifra::count());
+        // 4 reportes mensuales (producción, morbilidad, programas, farmacia) × 2 meses + vigilancia × 3 semanas.
+        $this->assertSame(11, Cifra::count());
         $ids = Cifra::orderBy('id')->pluck('id')->all();
-        $this->assertSame(9, DB::table('sync_outbox')->where('entidad', 'cifras')->distinct()->count('entidad_id'));
+        $this->assertSame(11, DB::table('sync_outbox')->where('entidad', 'cifras')->distinct()->count('entidad_id'));
 
         $mes = PeriodoCifras::recientes(PeriodoCifras::MES, 1)[0];
         $produccion = Cifra::where(['reporte' => 'historia.produccion', 'periodo' => $mes])->sole();

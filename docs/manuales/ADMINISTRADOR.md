@@ -15,7 +15,7 @@ En este orden:
    - **Prioridad:** reservados para emergencias y atención preferente.
 
    Desde la hora de corte (07:00), los cupos en línea de hoy que nadie reservó pasan a la ventanilla.
-5. **Usuarios:** crea una cuenta por persona (nunca cuentas compartidas) con su rol: ventanilla (admisión), médico (vinculado a su ficha de personal) pantalla (TV y encuesta) o farmacia (entrega de recetas e inventario). Para usar la **historia clínica**, el profesional necesita el rol médico **y** la cuenta vinculada a su ficha de personal activa.
+5. **Usuarios:** crea una cuenta por persona (nunca cuentas compartidas) con su rol: ventanilla (admisión), médico (vinculado a su ficha de personal), enfermería (preconsulta, control prenatal y crecimiento; también vinculada a su ficha de personal), pantalla (TV y encuesta) o farmacia (entrega de recetas e inventario). Para usar la **historia clínica**, el profesional necesita el rol médico o enfermería **y** la cuenta vinculada a su ficha de personal activa. Enfermería no ve las consultas médicas.
 6. **Citas → Agenda del día:** comprueba que haya cupos. La agenda se genera sola cada noche para los próximos 14 días; si cambiaste horarios, puedes pulsar **Generar agenda**.
 
 ## En el día a día

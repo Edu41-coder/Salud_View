@@ -107,6 +107,78 @@ class ReporteController extends Controller
         return view('historia::reportes.vigilancia', compact('semana', 'eventos', 'semanas'));
     }
 
+    public function programas(Request $request): View|StreamedResponse
+    {
+        $periodo = Periodo::desdeSolicitud($request);
+        $datos = $this->reportes->programas($request->user()->centro_id, $periodo);
+
+        if ($request->query('formato') === 'csv') {
+            return Csv::descargar($this->nombre($request, 'programas', $periodo->sufijo()), self::filasProgramas($datos));
+        }
+
+        return view('historia::reportes.programas', compact('periodo', 'datos'));
+    }
+
+    /**
+     * Filas del CSV de programas (también las usa el consolidado).
+     *
+     * @param  array<string, mixed>  $datos
+     * @return list<array<int, mixed>>
+     */
+    public static function filasProgramas(array $datos): array
+    {
+        $p = $datos['prenatal'] ?? [];
+        $c = $datos['crecimiento'] ?? [];
+
+        $filas = [['Control prenatal', 'Cantidad']];
+        foreach (self::ETIQUETAS_PRENATAL as $clave => $texto) {
+            $filas[] = [$texto, $p[$clave] ?? 0];
+        }
+        $filas[] = [];
+        $filas[] = ['Controles prenatales nuevos por edad de la madre', 'Cantidad'];
+        foreach (GrupoEtario::cases() as $grupo) {
+            if ($n = $p['nuevas_por_edad'][$grupo->value] ?? 0) {
+                $filas[] = [$grupo->etiqueta(), $n];
+            }
+        }
+        $filas[] = [];
+        $filas[] = ['Crecimiento: grupo de edad', 'Nuevos', 'Repetidos', 'Total'];
+        foreach (self::GRUPOS_CRECIMIENTO as $clave => $texto) {
+            $nuevos = $c['por_edad'][$clave]['nuevos'] ?? 0;
+            $repetidos = $c['por_edad'][$clave]['repetidos'] ?? 0;
+            $filas[] = [$texto, $nuevos, $repetidos, $nuevos + $repetidos];
+        }
+        $filas[] = [];
+        $filas[] = ['Estado nutricional (peso para la talla)', 'Controles'];
+        foreach (self::ETIQUETAS_NUTRICION as $clave => $texto) {
+            $filas[] = [$texto, $c['peso_talla'][$clave] ?? 0];
+        }
+        $filas[] = ['Talla baja (talla para la edad < −2 DE)', $c['talla_baja'] ?? 0];
+        $filas[] = ['Bajo peso (peso para la edad < −2 DE)', $c['bajo_peso'] ?? 0];
+
+        return $filas;
+    }
+
+    public const ETIQUETAS_PRENATAL = [
+        'controles' => 'Controles prenatales',
+        'nuevas' => 'Primeros controles (nuevas)',
+        'nuevas_precoz' => 'Primeros controles antes del 5.º mes',
+        'cuarto_control' => 'Embarazadas con 4.º control',
+        'con_hierro' => 'Controles con entrega de sulfato ferroso',
+        'alto_riesgo' => 'Embarazadas de alto riesgo controladas',
+    ];
+
+    public const GRUPOS_CRECIMIENTO = ['menor_1' => 'Menores de 1 año', 'de_1' => '1 año', 'de_2_a_4' => '2 a 4 años'];
+
+    public const ETIQUETAS_NUTRICION = [
+        'normal' => 'Normal',
+        'desnutricion_moderada' => 'Desnutrición aguda moderada',
+        'desnutricion_grave' => 'Desnutrición aguda grave',
+        'sobrepeso' => 'Sobrepeso',
+        'obesidad' => 'Obesidad',
+        'sin_referencia' => 'Sin puntaje (tablas OMS no cargadas)',
+    ];
+
     /**
      * @param  array<string, array<string, int>>  $matriz
      * @return list<array<int, mixed>>

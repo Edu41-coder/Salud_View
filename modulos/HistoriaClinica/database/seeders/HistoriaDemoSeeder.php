@@ -12,9 +12,14 @@ use Modulos\HistoriaClinica\Enums\TipoDiagnostico;
 use Modulos\HistoriaClinica\Models\Antecedentes;
 use Modulos\HistoriaClinica\Models\Cie10;
 use Modulos\HistoriaClinica\Models\Consulta;
+use Modulos\HistoriaClinica\Models\Embarazo;
+use Modulos\HistoriaClinica\Services\ControlesCrecimiento;
+use Modulos\HistoriaClinica\Services\ControlesPrenatales;
+use Modulos\HistoriaClinica\Services\Preconsultas;
 
 /**
- * Consultas ficticias de la Dra. Mamani para mostrar la historia clínica. Solo desarrollo.
+ * Consultas ficticias de la Dra. Mamani, y controles prenatales y de crecimiento de
+ * enfermería, para mostrar la historia clínica. Solo desarrollo.
  */
 class HistoriaDemoSeeder extends Seeder
 {
@@ -36,6 +41,8 @@ class HistoriaDemoSeeder extends Seeder
         if (! Cie10::query()->exists()) {
             $this->call(Cie10Seeder::class);
         }
+
+        $this->programas();
 
         $medica = Personal::whereHas('usuario', fn ($q) => $q->where('usuario', 'dra.mamani'))->first();
         if (! $medica || Consulta::query()->exists()) {
@@ -82,6 +89,61 @@ class HistoriaDemoSeeder extends Seeder
         }
 
         $this->consultasBreves($medica, $servicio);
+    }
+
+    /**
+     * Etapa 12: dos embarazos en control, dos niños con controles de crecimiento (sin puntaje
+     * Z hasta que se importen las tablas de la OMS) y una preconsulta de hoy.
+     */
+    private function programas(): void
+    {
+        $enfermera = Personal::whereHas('usuario', fn ($q) => $q->where('usuario', 'enf.ticona'))->first();
+        if (! $enfermera || Embarazo::query()->exists()) {
+            return;
+        }
+
+        $prenatal = app(ControlesPrenatales::class);
+        $crecimiento = app(ControlesCrecimiento::class);
+        $nuevo = fn (array $datos) => Paciente::factory()->create(['centro_registro_id' => $enfermera->centro_id, ...$datos]);
+
+        // [nombre, edad, semanas de embarazo hoy, riesgo, controles en semanas]
+        foreach ([['Lucía', 27, 26, 'bajo', [10, 16, 22]], ['Noemí', 17, 37, 'alto', [12, 20, 28, 34, 36]]] as [$nombre, $edad, $semanas, $riesgo, $controles]) {
+            $madre = $nuevo(['nombres' => $nombre, 'sexo' => Sexo::Femenino, 'fecha_nacimiento' => now()->subYears($edad)->subDays(40)]);
+            $fum = today()->subWeeks($semanas);
+            $embarazo = $prenatal->captar($madre, $enfermera, [
+                'fum' => $fum->toDateString(), 'gestas' => $edad > 20 ? 2 : 1, 'partos' => $edad > 20 ? 1 : 0, 'cesareas' => 0, 'abortos' => 0,
+                'riesgo' => $riesgo, 'factores_riesgo' => $riesgo === 'alto' ? 'Adolescente.' : null,
+            ]);
+            foreach ($controles as $i => $semana) {
+                $prenatal->registrarControl($embarazo, $enfermera, [
+                    'fecha' => $fum->copy()->addWeeks($semana)->toDateString(),
+                    'peso' => 56 + $semana * 0.35, 'presion_sistolica' => 105 + $i * 2, 'presion_diastolica' => 70,
+                    'altura_uterina' => $semana >= 20 ? $semana - 2 : null, 'fcf' => $semana >= 12 ? 140 : null,
+                    'presentacion' => $semana >= 28 ? 'cefalica' : null, 'movimientos_fetales' => $semana >= 20 ? true : null,
+                    'hierro' => $semana >= 16,
+                ]);
+            }
+        }
+
+        // [nombre, sexo, edad en días, controles: [días de edad, peso, talla, medición]]
+        foreach ([
+            ['Mateo', Sexo::Masculino, 420, [[30, 4.5, 54.5, 'acostado'], [120, 6.9, 63.0, 'acostado'], [240, 8.4, 70.1, 'acostado'], [390, 9.6, 75.8, 'acostado']]],
+            ['Valentina', Sexo::Femenino, 1150, [[760, 10.9, 84.2, 'de_pie'], [1120, 12.6, 92.5, 'de_pie']]],
+        ] as [$nombre, $sexo, $dias, $controles]) {
+            $nino = $nuevo(['nombres' => $nombre, 'sexo' => $sexo, 'fecha_nacimiento' => today()->subDays($dias)]);
+            foreach ($controles as [$edad, $peso, $talla, $medicion]) {
+                $crecimiento->registrar($nino, $enfermera, [
+                    'fecha' => $nino->fecha_nacimiento->copy()->addDays($edad)->toDateString(), 'peso' => $peso, 'talla' => $talla, 'medicion' => $medicion,
+                ]);
+            }
+        }
+
+        // Preconsulta de hoy: sus signos pasan a la consulta que abra la Dra. Mamani.
+        $adulto = Paciente::where('sin_documento', false)->orderBy('apellido_paterno')->first();
+        app(Preconsultas::class)->registrar($adulto, $enfermera, [
+            'presion_sistolica' => 128, 'presion_diastolica' => 82, 'frecuencia_cardiaca' => 78, 'temperatura' => 37.1,
+            'saturacion' => 95, 'peso' => 66.5, 'talla' => 157, 'nota' => 'Refiere dolor de cabeza desde ayer.',
+        ]);
     }
 
     /**

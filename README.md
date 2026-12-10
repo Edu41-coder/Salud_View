@@ -2,7 +2,7 @@
 
 Sistema modular de gestión para centros de salud públicos de Bolivia (1er y 2do nivel).
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Segundo módulo: **Historia Clínica** (consulta con signos vitales, CIE-10 y receta). Tercero: **Farmacia** (entrega de recetas por lote, kárdex y alertas de stock y vencimiento). Además, **reportes para el SNIS**: producción de consulta externa, morbilidad CIE-10, vigilancia epidemiológica semanal y movimiento de medicamentos, solo con cifras y exportables a Excel, y un **consolidado municipal** en el servidor central que suma las cifras de todos los centros del municipio.
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y validación de citas por **QR firmado que funciona sin internet**. Segundo módulo: **Historia Clínica** (consulta con signos vitales, CIE-10 y receta; preconsulta de enfermería, control prenatal y crecimiento del niño con el puntaje Z de la OMS). Tercero: **Farmacia** (entrega de recetas por lote, kárdex y alertas de stock y vencimiento). Además, **reportes para el SNIS**: producción de consulta externa, morbilidad CIE-10, vigilancia epidemiológica semanal y movimiento de medicamentos, solo con cifras y exportables a Excel, y un **consolidado municipal** en el servidor central que suma las cifras de todos los centros del municipio.
 
 > Estado: en desarrollo. Etapas 0 (fundamentos) y 1 (núcleo y catálogos) terminadas. Plan completo en [docs/ETAPAS.md](docs/ETAPAS.md).
 
@@ -47,6 +47,7 @@ Cuentas de demostración (contraseña `salud2026`, solo fuera de producción):
 | `ventanilla` | Admisión |
 | `pantalla` | Pantalla de turnos |
 | `dra.mamani`, `dr.condori`, `dra.vargas`, `dr.choque` | Médicos |
+| `enf.ticona` | Enfermería (preconsulta, control prenatal y crecimiento) |
 
 Pruebas (requieren la base `salud_view_test` en MariaDB):
 

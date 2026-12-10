@@ -3,7 +3,10 @@
 use Illuminate\Support\Facades\Route;
 use Modulos\HistoriaClinica\Http\Controllers\Cie10Controller;
 use Modulos\HistoriaClinica\Http\Controllers\ConsultaController;
+use Modulos\HistoriaClinica\Http\Controllers\CrecimientoController;
+use Modulos\HistoriaClinica\Http\Controllers\EmbarazoController;
 use Modulos\HistoriaClinica\Http\Controllers\HistoriaController;
+use Modulos\HistoriaClinica\Http\Controllers\PreconsultaController;
 use Modulos\HistoriaClinica\Http\Controllers\ReporteController;
 
 /*
@@ -30,4 +33,18 @@ Route::middleware('can:historia.reportes')->prefix('reportes')->name('reportes.'
     Route::get('produccion', [ReporteController::class, 'produccion'])->name('produccion');
     Route::get('morbilidad', [ReporteController::class, 'morbilidad'])->name('morbilidad');
     Route::get('vigilancia', [ReporteController::class, 'vigilancia'])->name('vigilancia');
+    Route::get('programas', [ReporteController::class, 'programas'])->name('programas');
 });
+
+// Etapa 12: preconsulta de enfermería, control prenatal y crecimiento (médicos y enfermería).
+Route::get('pacientes/{paciente}/preconsulta', [PreconsultaController::class, 'create'])->name('preconsultas.create');
+Route::post('pacientes/{paciente}/preconsulta', [PreconsultaController::class, 'store'])->name('preconsultas.store');
+
+Route::get('pacientes/{paciente}/embarazos/nuevo', [EmbarazoController::class, 'create'])->name('embarazos.create');
+Route::post('pacientes/{paciente}/embarazos', [EmbarazoController::class, 'store'])->name('embarazos.store');
+Route::get('embarazos/{embarazo}', [EmbarazoController::class, 'show'])->name('embarazos.show');
+Route::post('embarazos/{embarazo}/controles', [EmbarazoController::class, 'control'])->name('embarazos.control');
+Route::post('embarazos/{embarazo}/cerrar', [EmbarazoController::class, 'cerrar'])->name('embarazos.cerrar');
+
+Route::get('pacientes/{paciente}/crecimiento', [CrecimientoController::class, 'show'])->name('crecimiento');
+Route::post('pacientes/{paciente}/crecimiento', [CrecimientoController::class, 'store'])->name('crecimiento.store');

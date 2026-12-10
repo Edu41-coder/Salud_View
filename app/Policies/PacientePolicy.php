@@ -14,7 +14,7 @@ class PacientePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->centro_id !== null && $user->tieneRol(Rol::AdminCentro, Rol::Admision, Rol::Medico, Rol::Farmacia);
+        return $user->centro_id !== null && $user->tieneRol(Rol::AdminCentro, Rol::Admision, Rol::Medico, Rol::Enfermeria, Rol::Farmacia);
     }
 
     public function view(User $user, Paciente $paciente): bool

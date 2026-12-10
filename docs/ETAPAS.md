@@ -1,9 +1,9 @@
 # Etapas de desarrollo — Salud View
 
-Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10) y el **consolidado municipal** (Etapa 11).
+Primer módulo: **Citas**, con colas mixtas (en línea + presencial) y QR firmado. Segundo: **Historia Clínica** (Etapa 8). Tercero: **Farmacia** (Etapa 9). Después, **reportes para el SNIS** (Etapa 10), el **consolidado municipal** (Etapa 11) y la **Historia Clínica v2** con enfermería (Etapa 12).
 Estrategia: cada etapa deja algo **usable y demostrable**. A partir de la etapa 3 ya existe un sistema que un centro puede usar sin internet; las etapas 4 a 6 agregan los canales en línea, la 7 prepara el piloto, las 8 y 9 suman los módulos de historia clínica y farmacia, la 10 saca de ellos los reportes para el SNIS y la 11 los suma por municipio en el central.
 
-**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia), sus reportes para el SNIS y el consolidado municipal están hechos y probados (198 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final. La Etapa 12 todavía no está definida: ver «Próximos pasos posibles».
+**Estado (2026-12-09):** los tres módulos (Citas, Historia Clínica y Farmacia), sus reportes para el SNIS, el consolidado municipal y la Historia Clínica v2 (preconsulta de enfermería, control prenatal y crecimiento) están hechos y probados (209 pruebas). Lo único abierto es el piloto en campo (Etapa 7) y las dos decisiones pendientes del final.
 
 Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 
@@ -21,6 +21,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 9 | Farmacia | Receta de la consulta entregada por lote (FEFO), con kárdex y alertas | ✅ |
 | 10 | Reportes SNIS | Producción, morbilidad CIE-10, vigilancia semanal y movimiento de medicamentos, en pantalla y CSV | ✅ |
 | 11 | Consolidado municipal | El central suma las cifras de los centros por municipio; rol del responsable municipal | ✅ |
+| 12 | Historia Clínica v2 | Preconsulta de enfermería, control prenatal y crecimiento del niño con puntaje Z de la OMS; rol enfermería | ✅ |
 
 ## Tablas que agrega cada etapa
 
@@ -39,6 +40,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 9 | Farmacia | `far_medicamentos`, `far_lotes`, `far_movimientos`, `far_recetas`, `far_receta_items`, `far_dispensaciones` |
 | 10 | — | Ninguna: los reportes salen de las tablas que ya existen |
 | 11 | Núcleo | `cifras`; `users.ambito_departamento` y `ambito_municipio`; rol `municipio` |
+| 12 | Núcleo | rol `enfermeria` (migración para instalaciones en uso) |
+| 12 | Historia Clínica | `hcl_preconsultas`, `hcl_embarazos`, `hcl_controles_prenatales`, `hcl_controles_crecimiento`, `hcl_oms_referencia` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -315,12 +318,12 @@ Decisiones:
 - **La historia clínica no se sincroniza con el central.** Queda en el servidor del centro (que custodia el expediente) y viaja solo en los respaldos cifrados. Además, los textos están cifrados con la `APP_KEY` de cada instalación, distinta en el central. Compartir la historia entre centros (referencia y contrarreferencia) necesita su propio diseño: consentimiento, qué se comparte y con qué clave.
 - **Signos vitales como columnas de la consulta** (no una tabla aparte): una toma por consulta. Si enfermería registra la preconsulta por separado, se separará.
 - **Medicamento como texto libre**, con `codigo_liname` vacío hasta que Farmacia traiga el catálogo LINAME.
-- **Rol médico para todos los profesionales que atienden** (también enfermería y odontología): no se agregó un rol nuevo.
+- **Rol médico para todos los profesionales que atienden** (también enfermería y odontología): no se agregó un rol nuevo. (Etapa 12: enfermería tiene ahora su propio rol.)
 
 Pendiente (siguientes versiones del módulo):
 
 - [ ] Morbilidad del centro para el administrador (diagnósticos más frecuentes, consultas nuevas y repetidas por edad y sexo, sin nombres) y reportes SNIS.
-- [ ] Preconsulta de enfermería y otros formularios (control prenatal, crecimiento del niño, odontograma).
+- [x] Preconsulta de enfermería, control prenatal y crecimiento del niño (Etapa 12). Falta el odontograma.
 - [ ] Referencia y contrarreferencia entre centros.
 - [ ] Revisar con el equipo médico del piloto los campos y el catálogo CIE-10 oficial que usa el SEDES.
 
@@ -388,7 +391,7 @@ Pendiente:
 
 - [ ] Revisar con el estadístico de la red del piloto los grupos de edad, la lista de eventos de vigilancia y el formato de los formularios vigentes del SNIS (301, 302) y del informe de movimiento de medicamentos.
 - [ ] Imprimir los reportes en el formato del formulario oficial (hoy: pantalla y CSV).
-- [ ] Prestaciones del SUS y de los programas (control prenatal, vacunas, crecimiento) cuando la historia clínica los registre.
+- [x] Control prenatal y crecimiento (Etapa 12). Faltan vacunas y prestaciones del SUS.
 - [x] Reportes consolidados de varios centros en el central (Etapa 11).
 
 ---
@@ -424,6 +427,39 @@ Pendiente:
 
 ---
 
+## Etapa 12 — Historia Clínica v2: enfermería, control prenatal y crecimiento ✅
+
+**Objetivo:** que enfermería trabaje en el mismo sistema que el médico (signos antes de la consulta y los programas que lleva: control prenatal y crecimiento del menor de 5 años), y que esas prestaciones salgan en los reportes del SNIS y en el consolidado municipal.
+
+**Resultado (2026-12-09):** 209 pruebas pasando (`ProgramasEnfermeriaTest` y las pantallas de enfermería en `PantallasTest`).
+
+Hecho:
+
+- **Rol `enfermeria`** en el núcleo (asignable por el administrador del centro; las instalaciones en uso lo reciben con `php artisan migrate`). Entra a la historia clínica con su ficha de personal activa en el centro, busca pacientes y registra preconsulta, control prenatal y crecimiento, pero **no lee ni escribe las consultas médicas** (Gate `historia.consultas`, solo médicos). Ve los reportes del módulo.
+- **Preconsulta** (`hcl_preconsultas`): presión, frecuencias, temperatura, saturación, peso, talla y una nota cifrada. Sus signos **pasan solos** a la consulta que el médico abra ese día para el paciente (o a la que se cree al finalizar la cita en el consultorio), sin pisar lo que el médico ya escribió; la consulta muestra de quién vienen. Lista «Preconsultas de hoy» en el inicio de la historia.
+- **Control prenatal** (`hcl_embarazos`, `hcl_controles_prenatales`): captación con FUM o FPP (FPP = FUM + 280 días), fórmula obstétrica, riesgo y factores de riesgo (cifrados); controles numerados con edad gestacional calculada, peso, presión (en rojo desde 140/90), altura uterina, frecuencia cardiaca fetal, presentación, movimientos, edema y sulfato ferroso; cierre con desenlace. Un embarazo en curso por paciente, solo pacientes de sexo femenino.
+- **Crecimiento del menor de 5 años** (`hcl_controles_crecimiento`): peso, longitud o talla y perímetro cefálico, con **puntaje Z** de peso para la edad, talla para la edad y peso para la talla por el método LMS de la OMS (corrección de 0,7 cm si se midió de pie antes de los 2 años o acostado después, y la corrección de la OMS más allá de ±3 DE en los indicadores de peso). Clasificación (desnutrición aguda moderada y grave, sobrepeso, obesidad, talla baja, bajo peso) y **gráficas** con las curvas −3, −2, 0, +2 y +3 DE.
+- **Tablas de la OMS** (`hcl_oms_referencia`): no vienen con el sistema; se importan con `salud:oms` (tablas expandidas de la OMS o un CSV propio `indicador;sexo;x;l;m;s`). Sin ellas los controles se guardan sin puntaje y `salud:verificar` avisa.
+- **Reporte «Control prenatal y crecimiento»** (pantalla y CSV): controles prenatales, primeros controles (y cuántos antes del 5.º mes, configurable en `historia.prenatal_precoz_dias`), embarazadas con 4.º control, sulfato ferroso, alto riesgo y edad de la madre; controles de crecimiento nuevos y repetidos por edad (< 1, 1, 2 a 4 años) y estado nutricional. También **consolidable** (`historia.programas`) en el central.
+- Datos de demostración: cuenta `enf.ticona`, dos embarazos en control, dos niños con controles y una preconsulta de hoy.
+- [Manual de enfermería](manuales/ENFERMERIA.md); manual de la historia clínica, guía de instalación (tablas de la OMS), modelo de datos y CLAUDE.md actualizados.
+
+Decisiones:
+
+- **Rol propio para enfermería** (en la Etapa 8 se había dejado a todos con el rol médico): la Norma del Expediente Clínico reserva la consulta médica a quien la firma, y enfermería necesita otra pantalla de inicio.
+- **La preconsulta es una tabla aparte** (lo previsto en la Etapa 8), con la consulta vinculada: así queda quién tomó los signos y a qué hora.
+- **Las tablas de la OMS se importan, no se incluyen:** son datos de referencia clínica y deben venir de la fuente oficial; el sistema no inventa valores.
+- **Nada de esto se sincroniza**, como el resto de la historia: al central llegan solo las cifras del reporte.
+
+Pendiente:
+
+- [ ] Odontograma; vacunas (con el PAI) y suplementos del menor de 5 años (hierro, vitamina A, chispitas).
+- [ ] Carnet perinatal (CLAP) completo, parto y puerperio; alertas de próxima cita del control.
+- [ ] Referencia y contrarreferencia entre centros.
+- [ ] Revisar con enfermería del piloto los campos y los indicadores del SNIS de los programas.
+
+---
+
 ## Módulos y próximos pasos posibles
 
 Cada módulo vive en `modulos/`, se activa por centro (`SALUD_MODULOS`) y se puede vender por separado (implementación, capacitación y soporte). Los tres se comunican solo por eventos del núcleo:
@@ -437,14 +473,14 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 | Módulo | Estado | Etapas |
 |---|---|---|
 | Citas (`cit_`) | ✅ Completo; piloto en campo pendiente | 1–7 |
-| Historia Clínica (`hcl_`) | ✅ Primera versión | 8 |
+| Historia Clínica (`hcl_`) | ✅ Segunda versión (enfermería, prenatal, crecimiento) | 8, 12 |
 | Farmacia (`far_`) | ✅ Primera versión | 9 |
 | Reportes SNIS (en cada módulo) | ✅ Primera versión | 10 |
 | Consolidado municipal (central) | ✅ Primera versión | 11 |
 
-Próximos pasos posibles (para elegir la Etapa 12):
+Próximos pasos posibles (para elegir la Etapa 13):
 
-- **Historia Clínica v2:** preconsulta de enfermería, control prenatal, crecimiento del niño, odontograma; referencia y contrarreferencia entre centros.
+- **Historia Clínica v3:** odontograma, vacunas (PAI), referencia y contrarreferencia entre centros.
 - **Avisos por SMS o WhatsApp** (necesita elegir proveedor), reserva por promotor de salud e interfaz en quechua, aymara y guaraní.
 
 ## Decisiones tomadas

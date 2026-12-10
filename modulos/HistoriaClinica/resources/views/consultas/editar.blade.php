@@ -22,6 +22,15 @@
         </p>
     @endif
 
+    @if ($preconsulta)
+        <div class="mb-6 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+            <p><span class="font-semibold">Preconsulta de enfermería</span> ({{ $preconsulta->personal->nombre_completo }}, {{ $preconsulta->tomada_en->format('H:i') }}): sus signos vitales ya están en el formulario; puedes corregirlos.</p>
+            @if (filled($preconsulta->nota))
+                <p class="mt-1"><span class="font-semibold">Nota:</span> {{ $preconsulta->nota }}</p>
+            @endif
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('historia.consultas.update', $consulta) }}" class="space-y-6"
           x-data="{ cambios: false }" @input="cambios = true" @submit="cambios = false"
           x-init="window.addEventListener('beforeunload', e => { if (cambios) { e.preventDefault(); e.returnValue = '' } })">
