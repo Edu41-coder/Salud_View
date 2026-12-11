@@ -2,15 +2,25 @@
 
 Para las licenciadas, licenciados y auxiliares de enfermería del centro. Entra a **Historia clínica** desde el inicio. Tu cuenta tiene que tener el rol **enfermería** y estar vinculada a tu ficha de **Personal** (lo hace el administrador del centro).
 
-Desde la historia clínica registras la **preconsulta**, el **control prenatal** y el **control de crecimiento** del menor de 5 años. Las consultas médicas las escriben y las leen solo los médicos: tú no las ves.
+Desde la historia clínica registras la **preconsulta**, la **atención de enfermería** (curaciones, inyectables, nebulizaciones…), el **control prenatal** y el **control de crecimiento** del menor de 5 años. En **Citas** tienes la **cola para enfermería**, con los pacientes que esperan en cada consultorio. Las consultas médicas las escriben y las leen solo los médicos: tú no las ves.
 
 Si el centro usa los módulos de **vacunas**, **odontología** o **referencias**, la historia del paciente muestra arriba los botones **Carnet de vacunas**, **Odontograma** y **Referir**. Ver los manuales de [vacunas](VACUNAS.md), [odontología](ODONTOLOGIA.md) y [referencias](REFERENCIAS.md).
+
+## Cola para enfermería
+
+En **Citas → Cola para enfermería** ves, por consultorio, los pacientes que ya tienen su ficha y esperan al médico, en el orden en que los va a llamar (primero emergencias y prioridades). La lista se actualiza sola cada 30 segundos. Muestra nombres: no la dejes a la vista de los pacientes.
+
+Junto a cada paciente:
+
+- **Tomar preconsulta** abre el formulario de la preconsulta; al guardar vuelves a la cola.
+- **Preconsulta tomada ✓** indica que ya se la tomaron hoy (abre su historia).
+- «llamado al consultorio» indica que el médico ya lo llamó.
 
 ## Preconsulta
 
 Antes de que el paciente pase al consultorio:
 
-1. Busca al paciente por CI o por nombre y pulsa **Preconsulta** (también está arriba en su historia).
+1. Desde la **cola para enfermería**, pulsa **Tomar preconsulta**. También puedes buscar al paciente por CI o por nombre en la historia clínica y pulsar **Preconsulta** (también está arriba en su historia).
 2. Anota los signos que tomaste: presión arterial, frecuencia cardiaca y respiratoria, temperatura, saturación, peso y talla. El IMC se calcula solo. Hace falta al menos uno.
 3. Si quieres, escribe una **nota para el médico** (lo que refiere el paciente al llegar).
 4. **Guardar**.
@@ -18,6 +28,19 @@ Antes de que el paciente pase al consultorio:
 Cuando el médico abre la consulta de ese paciente **el mismo día**, los signos ya aparecen cargados, con tu nombre y la hora; el médico los puede corregir. En el inicio de la historia clínica, **Preconsultas de hoy** muestra las que tomaste y si ya pasaron a una consulta («En consulta») o siguen «Esperando al médico».
 
 Una preconsulta de otro día no pasa a la consulta: si el paciente vuelve, toma los signos otra vez.
+
+## Atención de enfermería
+
+Para lo que haces **sin que el paciente pase al médico**: una curación, un inyectable, una nebulización, un control de presión, un retiro de puntos, una toma de muestra o una charla de educación en salud.
+
+1. Busca al paciente y pulsa **Atención de enfermería** (también está arriba en su historia).
+2. Escribe el **motivo**, marca los **procedimientos** que hiciste (al menos uno) y los **signos** que tomaste.
+3. Si aplicaste un medicamento, anótalo con su cantidad y la dosis y vía (p. ej. «75 mg IM»). Si sale de la **farmacia del centro**, deja marcada la casilla: la farmacia lo recibe como una receta por entregar y lo descuenta de su stock. Desmárcala si el paciente trajo el medicamento.
+4. Escribe las **observaciones** (lo que hiciste y lo que indicaste) y **Guardar**.
+
+Puedes **corregirla el mismo día** (botón **Corregir**), salvo los medicamentos, que ya se pidieron. Desde el día siguiente queda cerrada: si hace falta, agrega una **aclaración** al pie; lo escrito no cambia. Solo tú corriges o aclaras las tuyas. El médico la ve en la historia del paciente.
+
+Si el paciente va a pasar al consultorio, usa la **preconsulta**, no la atención de enfermería.
 
 ## Control prenatal
 
@@ -57,7 +80,9 @@ Si aparece el aviso «Las tablas de la OMS no están cargadas», el control se g
 
 En **Reportes → Control prenatal y crecimiento**: controles prenatales, primeros controles y cuántos antes del 5.º mes, embarazadas con 4.º control, sulfato ferroso, alto riesgo y edad de la madre; controles de crecimiento nuevos (el primero del año del niño) y repetidos por edad, y el estado nutricional. Solo cifras, sin nombres. **Descargar para Excel (CSV)** para copiarlo al formulario del SNIS.
 
+En **Reportes → Atención de enfermería**: atenciones nuevas (la primera del año del paciente) y repetidas por grupo de edad y sexo, cuántas veces se hizo cada procedimiento y cuántas atenciones pidieron medicamentos a la farmacia.
+
 ## Recuerda
 
-- Lo que registras queda en el servidor del centro y es confidencial: las notas, los factores de riesgo y las observaciones se guardan cifrados, y cada vez que alguien abre un embarazo o un control de crecimiento queda en la bitácora.
+- Lo que registras queda en el servidor del centro y es confidencial: las notas, los factores de riesgo y las observaciones se guardan cifrados, y cada vez que alguien abre un embarazo, un control de crecimiento o una atención de enfermería queda en la bitácora.
 - Cierra **Salir** al terminar.

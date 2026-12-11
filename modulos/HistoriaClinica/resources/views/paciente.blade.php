@@ -6,6 +6,7 @@
                 <x-boton :href="$accion['url']" variante="secundario">{{ $accion['etiqueta'] }}</x-boton>
             @endforeach
             <x-boton :href="route('historia.preconsultas.create', $paciente)" variante="secundario">Preconsulta</x-boton>
+            <x-boton :href="route('historia.enfermeria.create', $paciente)" variante="secundario">Atención de enfermería</x-boton>
             @if ($esMedico)
                 <form method="POST" action="{{ route('historia.consultas.store', $paciente) }}">
                     @csrf
@@ -34,6 +35,19 @@
                                 <p class="mt-2 text-sm text-slate-600">{{ $pre->nota }}</p>
                             @endif
                         </div>
+                    @endforeach
+                </div>
+            @endif
+
+            @if ($atencionesEnfermeria->isNotEmpty())
+                <h2 class="mb-2 font-semibold text-slate-800">Atenciones de enfermería</h2>
+                <div class="mb-6 space-y-2">
+                    @foreach ($atencionesEnfermeria as $at)
+                        <a href="{{ route('historia.enfermeria.show', $at) }}" class="block rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm transition hover:border-teal-500">
+                            <p class="text-sm font-medium text-slate-800">{{ $at->atendida_en->format('d/m/Y H:i') }}
+                                <span class="font-normal text-slate-500">· {{ $at->personal->nombre_completo }}</span></p>
+                            <p class="text-sm text-slate-600">{{ collect($at->tipos())->map->etiqueta()->join(', ') }}</p>
+                        </a>
                     @endforeach
                 </div>
             @endif

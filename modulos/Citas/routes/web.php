@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modulos\Citas\Http\Controllers\AgendaController;
 use Modulos\Citas\Http\Controllers\BloqueoController;
 use Modulos\Citas\Http\Controllers\ConsultorioController;
+use Modulos\Citas\Http\Controllers\ColaEnfermeriaController;
 use Modulos\Citas\Http\Controllers\EncuestaController;
 use Modulos\Citas\Http\Controllers\FeriadoController;
 use Modulos\Citas\Http\Controllers\HorarioController;
@@ -17,7 +18,7 @@ use Modulos\Citas\Http\Controllers\VentanillaController;
 | Rutas web del módulo Citas (prefijo /citas, nombres citas.*, requieren sesión).
 */
 
-Route::view('/', 'citas::inicio')->name('inicio');
+Route::view('/', 'citas::inicio')->middleware('can:citas.acceder')->name('inicio');
 
 Route::get('agenda', [AgendaController::class, 'index'])->name('agenda.index');
 Route::post('agenda/generar', [AgendaController::class, 'generar'])->name('agenda.generar');
@@ -41,6 +42,9 @@ Route::post('consultorio/llamar', [ConsultorioController::class, 'llamar'])->nam
 Route::post('consultorio/turnos/{turno}/{accion}', [ConsultorioController::class, 'accion'])
     ->whereIn('accion', ['volver-a-llamar', 'atender', 'finalizar', 'ausente'])
     ->name('consultorio.accion');
+
+// Cola del día para enfermería (preconsulta): con nombres, solo para el personal.
+Route::get('enfermeria', ColaEnfermeriaController::class)->name('enfermeria.index');
 
 // Pantalla de turnos del pasillo (se actualiza sola, sin internet).
 Route::get('pantalla', [PantallaController::class, 'index'])->name('pantalla.index');

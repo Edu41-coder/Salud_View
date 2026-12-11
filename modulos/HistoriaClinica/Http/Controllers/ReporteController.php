@@ -10,6 +10,8 @@ use App\Support\Periodo;
 use App\Support\SemanaEpidemiologica;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Modulos\HistoriaClinica\Enums\ProcedimientoEnfermeria;
+use Modulos\HistoriaClinica\Services\ReporteEnfermeria;
 use Modulos\HistoriaClinica\Services\ReportesClinicos;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -117,6 +119,30 @@ class ReporteController extends Controller
         }
 
         return view('historia::reportes.programas', compact('periodo', 'datos'));
+    }
+
+    /** Atención de enfermería (Etapa 18): atenciones por edad y sexo, y procedimientos. */
+    public function enfermeria(Request $request, ReporteEnfermeria $reporte): View|StreamedResponse
+    {
+        $periodo = Periodo::desdeSolicitud($request);
+        $datos = $reporte->cifras($request->user()->centro_id, $periodo);
+
+        if ($request->query('formato') === 'csv') {
+            $filas = [['Tipo', 'Grupo de edad', ...array_map(fn (Sexo $s) => $s->etiqueta(), Sexo::cases()), 'Total']];
+            foreach (['nuevas' => 'Nueva', 'repetidas' => 'Repetida'] as $clave => $tipo) {
+                $filas = [...$filas, ...$this->filasMatriz($tipo, $datos[$clave])];
+            }
+            $filas[] = [];
+            $filas[] = ['Procedimiento', 'Cantidad'];
+            foreach (ProcedimientoEnfermeria::cases() as $p) {
+                $filas[] = [$p->etiqueta(), $datos['procedimientos'][$p->value] ?? 0];
+            }
+            $filas[] = ['Atenciones con medicamentos pedidos a farmacia', $datos['totales']['con_receta']];
+
+            return Csv::descargar($this->nombre($request, 'enfermeria', $periodo->sufijo()), $filas);
+        }
+
+        return view('historia::reportes.enfermeria', compact('periodo', 'datos'));
     }
 
     /**

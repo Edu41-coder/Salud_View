@@ -15,7 +15,7 @@ En este orden:
    - **Prioridad:** reservados para emergencias y atención preferente.
 
    Desde la hora de corte (07:00), los cupos en línea de hoy que nadie reservó pasan a la ventanilla.
-5. **Usuarios:** crea una cuenta por persona (nunca cuentas compartidas) con su rol: ventanilla (admisión), médico (vinculado a su ficha de personal), enfermería (preconsulta, control prenatal y crecimiento; también vinculada a su ficha de personal), pantalla (TV y encuesta) o farmacia (entrega de recetas e inventario). Para usar la **historia clínica**, el profesional necesita el rol médico o enfermería **y** la cuenta vinculada a su ficha de personal activa. Enfermería no ve las consultas médicas.
+5. **Usuarios:** crea una cuenta por persona (nunca cuentas compartidas) con su rol: ventanilla (admisión), médico (vinculado a su ficha de personal), enfermería (preconsulta, atención de enfermería, control prenatal y crecimiento, y la cola para enfermería en Citas; también vinculada a su ficha de personal), pantalla (TV y encuesta) o farmacia (entrega de recetas e inventario). Para usar la **historia clínica**, el profesional necesita el rol médico o enfermería **y** la cuenta vinculada a su ficha de personal activa. Enfermería no ve las consultas médicas.
 6. **Citas → Agenda del día:** comprueba que haya cupos. La agenda se genera sola cada noche para los próximos 14 días; si cambiaste horarios, puedes pulsar **Generar agenda**.
 
 ## En el día a día
@@ -43,7 +43,7 @@ La **encuesta de satisfacción** se abre en una tablet de la sala de espera (Cit
 El menú **Reportes** reúne los informes de los módulos activos, cada uno con su periodo y su descarga para Excel (CSV). Todos son **solo cifras**, sin nombres ni documentos de pacientes:
 
 - **Citas:** los indicadores de atención (ver arriba).
-- **Consulta externa:** producción (nuevas y repetidas por edad y sexo), morbilidad CIE-10 y vigilancia epidemiológica semanal. Ver el [manual de la historia clínica](HISTORIA_CLINICA.md#reportes-para-el-snis). El administrador ve estos reportes, pero no la historia clínica.
+- **Consulta externa:** producción (nuevas y repetidas por edad y sexo), morbilidad CIE-10 y vigilancia epidemiológica semanal; y en **Enfermería**, las atenciones de enfermería y sus procedimientos. Ver el [manual de la historia clínica](HISTORIA_CLINICA.md#reportes-para-el-snis). El administrador ve estos reportes, pero no la historia clínica.
 - **Farmacia:** movimiento mensual de medicamentos. Ver el [manual de farmacia](FARMACIA.md#movimiento-mensual).
 - **Vacunas, Odontología y Referencias** (si el centro usa esos módulos): dosis aplicadas, atención odontológica con CPO-D y ceo-d, y referencias enviadas y recibidas. Ver los manuales de [vacunas](VACUNAS.md), [odontología](ODONTOLOGIA.md) y [referencias](REFERENCIAS.md).
 

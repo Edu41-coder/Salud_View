@@ -47,6 +47,10 @@ erDiagram
     pacientes ||--o{ hcl_embarazos : tiene
     hcl_embarazos ||--o{ hcl_controles_prenatales : tiene
     pacientes ||--o{ hcl_controles_crecimiento : tiene
+    pacientes ||--o{ hcl_atenciones_enfermeria : tiene
+    hcl_atenciones_enfermeria ||--o{ hcl_enfermeria_procedimientos : incluye
+    hcl_atenciones_enfermeria ||--o{ hcl_enfermeria_medicamentos : aplica
+    hcl_atenciones_enfermeria ||--o| far_recetas : "RecetaEmitida"
     pacientes ||--o{ far_recetas : recibe
     far_recetas ||--o{ far_receta_items : contiene
     far_recetas ||--o{ far_dispensaciones : "se entrega en"
@@ -487,6 +491,28 @@ Tablas LMS de los patrones de crecimiento de la OMS, importadas con `salud:oms` 
 | l, m, s | decimal | Parámetros LMS |
 
 Auditoría (Etapa 12): crear y editar preconsultas, embarazos y controles (solo nombres de campos), `ver` (hcl_embarazos) y `ver-crecimiento` (pacientes).
+
+### `hcl_atenciones_enfermeria` 🔒 — Etapa 18
+Lo que enfermería hace sin médico (curación, inyectable, nebulización…). Su autor la corrige el mismo día; después solo se aclara.
+
+| Columna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK. También es el id de la receta interna en `RecetaEmitida` (`far_recetas.receta_origen_id`) |
+| centro_id, paciente_id, personal_id | uuid | FK (personal = quien la hizo) |
+| atendida_en | datetime | Índices (centro_id, atendida_en) y (paciente_id, atendida_en) |
+| primera_vez | boolean | Primera atención de enfermería del año en el centro (nueva o repetida) |
+| motivo 🔒, observaciones 🔒 | text | Nullable |
+| presion_sistolica … talla | | Las mismas columnas de signos que `hcl_consultas` |
+| receta_emitida_en | datetime | Nullable: cuándo se pidieron los medicamentos a la farmacia |
+| created_at, updated_at | timestamp | |
+
+| Tabla | Columnas |
+|---|---|
+| `hcl_enfermeria_procedimientos` | id, atencion_id (FK, cascada), tipo (`curacion`, `inyectable`, `nebulizacion`, `control_presion`, `retiro_puntos`, `toma_muestra`, `educacion`, `otro`; único por atención), timestamps |
+| `hcl_enfermeria_medicamentos` | id, atencion_id (FK, cascada), orden, medicamento (150), cantidad (nullable), indicaciones 🔒 (dosis y vía), timestamps |
+| `hcl_enfermeria_aclaraciones` 🔒 | id, atencion_id (FK, cascada), personal_id, texto 🔒, created_at |
+
+Auditoría (Etapa 18): crear y editar atenciones y aclaraciones (solo nombres de campos) y `ver` (hcl_atenciones_enfermeria).
 
 ---
 

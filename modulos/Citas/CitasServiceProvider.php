@@ -39,6 +39,7 @@ use Modulos\Citas\Policies\FeriadoPolicy;
 use Modulos\Citas\Policies\HorarioPolicy;
 use Modulos\Citas\Policies\TurnoPolicy;
 use Modulos\Citas\Services\AvisosCitas;
+use Modulos\Citas\Support\PantallasCitas;
 use Modulos\Citas\Sync\EntidadesCitas;
 
 /**
@@ -82,6 +83,9 @@ class CitasServiceProvider extends ServiceProvider
         Gate::policy(Turno::class, TurnoPolicy::class);
         Gate::policy(Cita::class, CitaPolicy::class);
 
+        // Entrar al módulo: quien puede abrir al menos una de sus pantallas.
+        Gate::define('citas.acceder', fn (User $user) => PantallasCitas::para($user) !== []);
+
         // Indicadores del piloto: el administrador de su centro, o el central de cualquiera.
         Gate::define('citas.metricas', fn (User $user) => $user->tieneRol(Rol::AdminCentral)
             || ($user->tieneRol(Rol::AdminCentro) && $user->centro_id !== null));
@@ -118,7 +122,7 @@ class CitasServiceProvider extends ServiceProvider
 
         $reportes->registrar('citas.indicadores', 'Citas', 'Indicadores de atención', 'Fichas emitidas y atendidas, espera, inasistencias, canales y satisfacción.', 'citas.metricas.index', 'citas.metricas');
 
-        $menu->registrar('citas', 'Citas', 'Ventanilla, citas con QR, consultorio, pantalla de turnos y agenda.', 'citas.inicio');
+        $menu->registrar('citas', 'Citas', 'Ventanilla, citas con QR, consultorio, pantalla de turnos y agenda.', 'citas.inicio', 'citas.acceder');
     }
 
     /**

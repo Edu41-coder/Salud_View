@@ -36,6 +36,7 @@ En la historia de una paciente aparece la tarjeta **Control prenatal**, y en la 
 
 - Las consultas **cerradas** las ven todos los médicos del centro; los **borradores**, solo su autor.
 - Enfermería ve los antecedentes, las preconsultas, los embarazos y el crecimiento, pero **no** las consultas médicas.
+- Las **atenciones de enfermería** (curaciones, inyectables, nebulizaciones… sin pasar al médico) aparecen en la historia del paciente; las ves tú y enfermería. Si hace falta, también puedes registrar una con el botón **Atención de enfermería**: ver el [manual de enfermería](ENFERMERIA.md#atención-de-enfermería).
 - Ventanilla, pantalla y administración **no** ven la historia clínica.
 - Cada vez que alguien abre una historia, una consulta o imprime una receta, queda anotado en la bitácora (quién y cuándo, sin el contenido).
 - La historia queda en el servidor del centro: no se envía al servidor central. Al central solo van **cifras** de los reportes (cuántas consultas, por edad, sexo y diagnóstico), sin nombres ni textos.
@@ -48,6 +49,7 @@ En el menú **Reportes** (los ven los médicos, enfermería y el administrador d
 - **Morbilidad (CIE-10):** los diagnósticos más frecuentes por grupo de edad. Por defecto cuenta el diagnóstico **principal** de cada consulta; con «Incluir diagnósticos secundarios», todos.
 - **Vigilancia epidemiológica semanal:** casos de EDA, IRA, neumonía, dengue, Chagas, tuberculosis y otros eventos en la semana epidemiológica (domingo a sábado). Por defecto muestra la semana pasada, que es la que se notifica.
 - **Control prenatal y crecimiento:** controles prenatales y de crecimiento del menor de 5 años, con su estado nutricional.
+- **Atención de enfermería:** atenciones nuevas y repetidas por edad y sexo, y procedimientos.
 
 Solo cuentan las consultas **cerradas**: cierra los borradores antes de sacar el informe. La edad se calcula a la fecha de la consulta. **Descargar para Excel (CSV)** baja el detalle completo para copiarlo al formulario del SNIS.
 

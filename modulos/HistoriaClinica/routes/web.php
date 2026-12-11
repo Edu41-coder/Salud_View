@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modulos\HistoriaClinica\Http\Controllers\AtencionEnfermeriaController;
 use Modulos\HistoriaClinica\Http\Controllers\Cie10Controller;
 use Modulos\HistoriaClinica\Http\Controllers\ConsultaController;
 use Modulos\HistoriaClinica\Http\Controllers\CrecimientoController;
@@ -34,6 +35,7 @@ Route::middleware('can:historia.reportes')->prefix('reportes')->name('reportes.'
     Route::get('morbilidad', [ReporteController::class, 'morbilidad'])->name('morbilidad');
     Route::get('vigilancia', [ReporteController::class, 'vigilancia'])->name('vigilancia');
     Route::get('programas', [ReporteController::class, 'programas'])->name('programas');
+    Route::get('enfermeria', [ReporteController::class, 'enfermeria'])->name('enfermeria');
 });
 
 // Etapa 12: preconsulta de enfermería, control prenatal y crecimiento (médicos y enfermería).
@@ -48,3 +50,11 @@ Route::post('embarazos/{embarazo}/cerrar', [EmbarazoController::class, 'cerrar']
 
 Route::get('pacientes/{paciente}/crecimiento', [CrecimientoController::class, 'show'])->name('crecimiento');
 Route::post('pacientes/{paciente}/crecimiento', [CrecimientoController::class, 'store'])->name('crecimiento.store');
+
+// Etapa 18: atención de enfermería (curación, inyectable, nebulización…), sin médico.
+Route::get('pacientes/{paciente}/enfermeria/nueva', [AtencionEnfermeriaController::class, 'create'])->name('enfermeria.create');
+Route::post('pacientes/{paciente}/enfermeria', [AtencionEnfermeriaController::class, 'store'])->name('enfermeria.store');
+Route::get('enfermeria/{atencion}', [AtencionEnfermeriaController::class, 'show'])->name('enfermeria.show');
+Route::get('enfermeria/{atencion}/corregir', [AtencionEnfermeriaController::class, 'edit'])->name('enfermeria.edit');
+Route::put('enfermeria/{atencion}', [AtencionEnfermeriaController::class, 'update'])->name('enfermeria.update');
+Route::post('enfermeria/{atencion}/aclaraciones', [AtencionEnfermeriaController::class, 'aclarar'])->name('enfermeria.aclarar');

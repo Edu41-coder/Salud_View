@@ -7,6 +7,7 @@ use App\Events\CitaAtendida;
 use App\Models\Centro;
 use App\Models\CentroServicio;
 use App\Models\Paciente;
+use App\Models\Personal;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -91,6 +92,34 @@ class TurnosTest extends TestCase
         $this->assertSame(CanalCupo::Presencial, $cita->cupo->canal);
         $this->assertSame(EstadoCupo::Reservado, $cita->cupo->estado);
         $this->assertSame('08:00:00', $cita->cupo->hora);
+    }
+
+    public function test_enfermeria_ve_la_cola_del_dia_para_la_preconsulta(): void
+    {
+        $paciente = Paciente::factory()->create();
+        $turno = $this->emitir($paciente);
+        $this->emitir();
+        $enfermera = $this->usuarioCon(Rol::Enfermeria, $this->centro);
+        Personal::factory()->create(['centro_id' => $this->centro->id, 'user_id' => $enfermera->id]);
+
+        $this->actingAs($enfermera)->get(route('citas.inicio'))->assertOk()->assertSee('Cola para enfermería');
+        $this->get(route('citas.enfermeria.index'))->assertOk()
+            ->assertSee($turno->numero)->assertSee($paciente->nombre_completo)
+            ->assertSee('Tomar preconsulta')
+            ->assertSee(route('historia.preconsultas.create', [$paciente, 'volver' => route('citas.enfermeria.index')]), false);
+
+        // Tomada la preconsulta, vuelve a la cola y el paciente aparece marcado.
+        $this->post(route('historia.preconsultas.store', $paciente), ['temperatura' => 36.5, 'volver' => route('citas.enfermeria.index')])
+            ->assertRedirect(route('citas.enfermeria.index'));
+        $this->get(route('citas.enfermeria.index'))->assertSee('Preconsulta tomada');
+
+        // Nunca vuelve a otro sitio.
+        $this->post(route('historia.preconsultas.store', $paciente), ['temperatura' => 36.5, 'volver' => 'https://otro.example/x'])
+            ->assertRedirect(route('historia.inicio'));
+
+        // Solo enfermería: ni la ventanilla ni el médico.
+        $this->actingAs($this->admision)->get(route('citas.enfermeria.index'))->assertForbidden();
+        $this->actingAs($this->medico)->get(route('citas.enfermeria.index'))->assertForbidden();
     }
 
     public function test_la_prioridad_usa_un_cupo_de_prioridad_y_pasa_adelante(): void

@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Modulos\HistoriaClinica\Enums\EstadoConsulta;
 use Modulos\HistoriaClinica\Http\Requests\AntecedentesRequest;
 use Modulos\HistoriaClinica\Models\Antecedentes;
+use Modulos\HistoriaClinica\Models\AtencionEnfermeria;
 use Modulos\HistoriaClinica\Models\Consulta;
 use Modulos\HistoriaClinica\Models\ControlCrecimiento;
 use Modulos\HistoriaClinica\Models\Embarazo;
@@ -22,8 +23,8 @@ use Modulos\HistoriaClinica\Policies\ConsultaPolicy;
 use Modulos\HistoriaClinica\Services\ControlesCrecimiento;
 
 /**
- * Búsqueda del paciente, su historia (antecedentes, consultas, preconsultas, embarazos y
- * crecimiento) y los pendientes del profesional. Enfermería ve todo menos las consultas.
+ * Búsqueda del paciente, su historia (antecedentes, consultas, preconsultas, atenciones de
+ * enfermería, embarazos y crecimiento) y los pendientes del profesional. Enfermería ve todo menos las consultas.
  * Cada vez que se abre una historia queda anotado en la auditoría.
  */
 class HistoriaController extends Controller
@@ -83,6 +84,9 @@ class HistoriaController extends Controller
             'preconsultas' => Preconsulta::with('personal')
                 ->where('paciente_id', $paciente->id)->where('centro_id', $usuario->centro_id)
                 ->latest('tomada_en')->limit(5)->get(),
+            'atencionesEnfermeria' => AtencionEnfermeria::with(['personal', 'procedimientos'])
+                ->where('paciente_id', $paciente->id)->where('centro_id', $usuario->centro_id)
+                ->latest('atendida_en')->limit(10)->get(),
             'embarazos' => $paciente->sexo === Sexo::Femenino
                 ? Embarazo::withCount('controles')->where('paciente_id', $paciente->id)->where('centro_id', $usuario->centro_id)
                     ->latest('fpp')->limit(5)->get()

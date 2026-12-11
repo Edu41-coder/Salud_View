@@ -18,6 +18,7 @@
                         <td class="px-4 py-2 text-slate-600">{{ $paciente->edad }} años</td>
                         <td class="px-4 py-2 text-right">
                             <a href="{{ route('historia.preconsultas.create', $paciente) }}" class="mr-4 font-medium text-teal-700 hover:underline">Preconsulta</a>
+                            <a href="{{ route('historia.enfermeria.create', $paciente) }}" class="mr-4 font-medium text-teal-700 hover:underline">Atención de enfermería</a>
                             <a href="{{ route('historia.paciente', $paciente) }}" class="font-medium text-teal-700 hover:underline">Ver historia</a>
                         </td>
                     </tr>

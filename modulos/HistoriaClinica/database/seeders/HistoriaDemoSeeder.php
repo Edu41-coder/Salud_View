@@ -15,6 +15,7 @@ use Modulos\HistoriaClinica\Models\Consulta;
 use Modulos\HistoriaClinica\Models\Embarazo;
 use Modulos\HistoriaClinica\Services\ControlesCrecimiento;
 use Modulos\HistoriaClinica\Services\ControlesPrenatales;
+use Modulos\HistoriaClinica\Services\AtencionesEnfermeria;
 use Modulos\HistoriaClinica\Services\Preconsultas;
 
 /**
@@ -93,7 +94,8 @@ class HistoriaDemoSeeder extends Seeder
 
     /**
      * Etapa 12: dos embarazos en control, dos niños con controles de crecimiento (sin puntaje
-     * Z hasta que se importen las tablas de la OMS) y una preconsulta de hoy.
+     * Z hasta que se importen las tablas de la OMS) y una preconsulta de hoy; y dos atenciones
+     * de enfermería (Etapa 18).
      */
     private function programas(): void
     {
@@ -143,6 +145,20 @@ class HistoriaDemoSeeder extends Seeder
         app(Preconsultas::class)->registrar($adulto, $enfermera, [
             'presion_sistolica' => 128, 'presion_diastolica' => 82, 'frecuencia_cardiaca' => 78, 'temperatura' => 37.1,
             'saturacion' => 95, 'peso' => 66.5, 'talla' => 157, 'nota' => 'Refiere dolor de cabeza desde ayer.',
+        ]);
+
+        // Etapa 18: atenciones de enfermería (una de hace tres días, ya cerrada, y una de hoy).
+        $atenciones = app(AtencionesEnfermeria::class);
+        $otro = Paciente::where('sin_documento', false)->orderByDesc('apellido_paterno')->first();
+        $atenciones->registrar($otro, $enfermera, [
+            'motivo' => 'Herida en la mano al cortar leña.', 'procedimientos' => ['curacion'],
+            'presion_sistolica' => 118, 'presion_diastolica' => 76, 'observaciones' => 'Herida limpia, sin signos de infección. Volver en 48 horas.',
+        ])->update(['atendida_en' => now()->subDays(3)]);
+        $atenciones->registrar($otro, $enfermera, [
+            'motivo' => 'Control de la herida.', 'procedimientos' => ['curacion', 'inyectable'],
+            'temperatura' => 36.8, 'observaciones' => 'Buena evolución. Se aplica antitetánica.',
+            'medicamentos' => [['medicamento' => 'Toxoide tetánico-diftérico (dT)', 'cantidad' => 1, 'indicaciones' => '0,5 ml IM']],
+            'pedir_farmacia' => false,
         ]);
     }
 

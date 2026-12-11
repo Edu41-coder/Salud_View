@@ -9,6 +9,7 @@ use Modulos\Citas\Models\Turno;
 /**
  * Ventanilla: admisión y administrador. Consultorio: médicos (solo su propia cola) y
  * administrador (cualquier profesional de su centro). Pantalla: también la cuenta "pantalla".
+ * Cola de enfermería: el rol enfermería, para tomar la preconsulta en orden de llegada.
  */
 class TurnoPolicy
 {
@@ -20,6 +21,12 @@ class TurnoPolicy
     public function consultorio(User $user): bool
     {
         return $this->delCentro($user, Rol::Medico, Rol::AdminCentro);
+    }
+
+    /** Cola del día para la preconsulta (Etapa 18): enfermería del centro. */
+    public function enfermeria(User $user): bool
+    {
+        return $this->delCentro($user, Rol::Enfermeria);
     }
 
     public function pantalla(User $user): bool

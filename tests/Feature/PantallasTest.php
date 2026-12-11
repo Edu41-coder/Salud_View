@@ -22,6 +22,7 @@ use Modulos\Farmacia\Models\Lote;
 use Modulos\Farmacia\Models\Receta;
 use Modulos\HistoriaClinica\Enums\EstadoConsulta;
 use Modulos\HistoriaClinica\Models\Consulta;
+use Modulos\HistoriaClinica\Models\AtencionEnfermeria;
 use Modulos\HistoriaClinica\Models\ControlCrecimiento;
 use Modulos\HistoriaClinica\Models\Embarazo;
 use Modulos\Odontologia\Models\Atencion;
@@ -166,6 +167,7 @@ class PantallasTest extends TestCase
         $this->actingAs(User::where('usuario', 'enf.ticona')->sole());
         $embarazo = Embarazo::with('paciente')->where('estado', Embarazo::EN_CURSO)->firstOrFail();
         $nino = ControlCrecimiento::with('paciente')->firstOrFail()->paciente;
+        $atencion = AtencionEnfermeria::firstOrFail();
 
         $this->get(route('historia.inicio'))->assertOk()->assertSee('Preconsultas de hoy')->assertDontSee('Consultas sin cerrar');
 
@@ -174,7 +176,11 @@ class PantallasTest extends TestCase
             route('historia.paciente', $embarazo->paciente), route('historia.paciente', $nino),
             route('historia.preconsultas.create', $nino),
             route('historia.embarazos.show', $embarazo), route('historia.crecimiento', $nino),
-            route('historia.reportes.programas'),
+            route('historia.reportes.programas'), route('historia.reportes.enfermeria'),
+            route('historia.enfermeria.create', $nino), route('historia.enfermeria.show', $atencion),
+            route('historia.enfermeria.edit', AtencionEnfermeria::whereDate('atendida_en', today())->firstOrFail()),
+            route('historia.preconsultas.create', [$nino, 'volver' => route('citas.enfermeria.index')]),
+            route('citas.inicio'), route('citas.enfermeria.index'),
         ] as $url) {
             $this->get($url)->assertOk();
         }
@@ -184,6 +190,12 @@ class PantallasTest extends TestCase
         $this->get(route('historia.embarazos.create', $mujer))->assertOk();
 
         $this->get(route('historia.consultas.show', Consulta::firstOrFail()))->assertForbidden();
+
+        // En Citas, enfermería tiene su cola del día (Etapa 18); farmacia no usa ninguna pantalla.
+        $this->get(route('inicio'))->assertSee(route('citas.inicio'));
+        $this->get(route('citas.inicio'))->assertSee('Cola para enfermería')->assertDontSee('Ventanilla');
+        $this->actingAs(User::where('usuario', 'farmacia')->sole())->get(route('inicio'))->assertDontSee(route('citas.inicio'));
+        $this->actingAs(User::where('usuario', 'ventanilla')->sole())->get(route('inicio'))->assertSee(route('citas.inicio'));
     }
 
     public function test_pantallas_de_la_farmacia(): void
@@ -218,6 +230,7 @@ class PantallasTest extends TestCase
             route('historia.reportes.produccion'), route('historia.reportes.produccion', ['desde' => today()->subMonth()->startOfMonth()->toDateString(), 'hasta' => today()->toDateString()]),
             route('historia.reportes.morbilidad'), route('historia.reportes.morbilidad', ['todos' => 1]),
             route('historia.reportes.vigilancia'), route('historia.reportes.vigilancia', ['semana' => '2026-01']),
+            route('historia.reportes.enfermeria'), route('historia.reportes.enfermeria', ['formato' => 'csv']),
             route('historia.reportes.programas'), route('historia.reportes.programas', ['desde' => today()->subYear()->addDay()->toDateString(), 'hasta' => today()->toDateString()]),
         ];
         $porUsuario = [

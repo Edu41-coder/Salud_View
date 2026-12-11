@@ -26,6 +26,8 @@ use Modulos\HistoriaClinica\Models\Cie10;
 use Modulos\HistoriaClinica\Models\Consulta;
 use Modulos\HistoriaClinica\Models\ReferenciaOms;
 use Modulos\HistoriaClinica\Policies\ConsultaPolicy;
+use Modulos\HistoriaClinica\Services\Preconsultas;
+use Modulos\HistoriaClinica\Services\ReporteEnfermeria;
 use Modulos\HistoriaClinica\Services\ReportesClinicos;
 
 /**
@@ -72,11 +74,12 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
             $this->commands([ImportarCie10::class, ImportarOms::class]);
         }
 
-        $menu->registrar('historia', 'Historia clínica', 'Consultas, preconsulta de enfermería, control prenatal y crecimiento.', 'historia.inicio', 'historia.acceder');
+        $menu->registrar('historia', 'Historia clínica', 'Consultas, preconsulta y atención de enfermería, control prenatal y crecimiento.', 'historia.inicio', 'historia.acceder');
 
         $reportes->registrar('historia.produccion', 'Consulta externa', 'Producción de consulta externa', 'Consultas nuevas y repetidas por grupo de edad y sexo, por servicio y por profesional.', 'historia.reportes.produccion', 'historia.reportes');
         $reportes->registrar('historia.morbilidad', 'Consulta externa', 'Morbilidad (CIE-10)', 'Diagnósticos más frecuentes por grupo de edad y sexo.', 'historia.reportes.morbilidad', 'historia.reportes');
         $reportes->registrar('historia.programas', 'Programas', 'Control prenatal y crecimiento', 'Controles prenatales (nuevos, antes del 5.º mes, 4.º control, hierro) y de crecimiento del menor de 5 años con su estado nutricional.', 'historia.reportes.programas', 'historia.reportes');
+        $reportes->registrar('historia.enfermeria', 'Enfermería', 'Atención de enfermería', 'Atenciones de enfermería nuevas y repetidas por grupo de edad y sexo, y procedimientos (curaciones, inyectables, nebulizaciones…).', 'historia.reportes.enfermeria', 'historia.reportes');
         $reportes->registrar('historia.vigilancia', 'Consulta externa', 'Vigilancia epidemiológica semanal', 'Casos de EDA, IRA, neumonía, dengue y otros eventos por semana epidemiológica.', 'historia.reportes.vigilancia', 'historia.reportes');
 
         // Consolidado municipal (Etapa 11): cifras que suben al central y se suman por municipio.
@@ -88,12 +91,25 @@ class HistoriaClinicaServiceProvider extends ServiceProvider
             PeriodoCifras::SEMANA, fn (string $centro, Periodo $p) => app(ReportesClinicos::class)->cifrasVigilancia($centro, $p), 'historia::consolidado.vigilancia');
         $reportes->registrarConsolidado('historia.programas', 'Programas', 'Control prenatal y crecimiento', 'Controles prenatales y de crecimiento con estado nutricional, por centro.',
             PeriodoCifras::MES, fn (string $centro, Periodo $p) => app(ReportesClinicos::class)->programas($centro, $p), 'historia::consolidado.programas');
+        $reportes->registrarConsolidado('historia.enfermeria', 'Enfermería', 'Atención de enfermería', 'Atenciones de enfermería por grupo de edad y sexo, y procedimientos, por centro.',
+            PeriodoCifras::MES, fn (string $centro, Periodo $p) => app(ReporteEnfermeria::class)->cifras($centro, $p), 'historia::consolidado.enfermeria');
 
         // Enlace «Historia clínica» en el consultorio y en la ficha del paciente.
         $acciones->registrar(fn (Paciente $paciente, User $usuario, array $contexto = []) => ($contexto['modulo'] ?? null) !== 'historia'
             && Gate::forUser($usuario)->allows('historia.acceder')
             ? ['etiqueta' => 'Historia clínica', 'url' => route('historia.paciente', $paciente)]
             : null);
+
+        // En la cola de enfermería de Citas (contexto 'preconsulta'): tomar la preconsulta y volver a la cola.
+        $acciones->registrar(function (Paciente $paciente, User $usuario, array $contexto = []) {
+            if (! isset($contexto['preconsulta']) || ! Gate::forUser($usuario)->allows('historia.acceder')) {
+                return null;
+            }
+
+            return app(Preconsultas::class)->tomadaHoy($paciente->id, $usuario->centro_id)
+                ? ['etiqueta' => 'Preconsulta tomada ✓', 'url' => route('historia.paciente', $paciente)]
+                : ['etiqueta' => 'Tomar preconsulta', 'url' => route('historia.preconsultas.create', [$paciente, 'volver' => $contexto['preconsulta']])];
+        });
 
         $this->callAfterResolving(Diagnostico::class, fn (Diagnostico $diagnostico) => $diagnostico->registrar(function () {
             if (! Schema::hasTable('hcl_cie10')) {

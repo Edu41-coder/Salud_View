@@ -4,7 +4,7 @@ Para el responsable de farmacia (rol **farmacia**) y el administrador del centro
 
 ## Entregar una receta
 
-Las recetas de la historia clínica llegan solas a **Recetas** cuando el médico cierra la consulta.
+Las recetas de la historia clínica llegan solas a **Recetas** cuando el médico cierra la consulta. También llegan los medicamentos que enfermería aplica en una **atención de enfermería** (un inyectable, por ejemplo) cuando salen de la farmacia: figuran con el nombre de la enfermera o el enfermero como quien recetó.
 
 1. Busca al paciente por CI o nombre y pulsa **Entregar**.
 2. **Compara el nombre y el documento con el carnet** de quien recoge.

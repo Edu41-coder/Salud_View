@@ -10,6 +10,7 @@
         'historia.reportes.morbilidad' => 'Morbilidad',
         'historia.reportes.vigilancia' => 'Vigilancia semanal',
         'historia.reportes.programas' => 'Prenatal y crecimiento',
+        'historia.reportes.enfermeria' => 'Enfermería',
     ] as $ruta => $texto)
         <a href="{{ route($ruta) }}" class="-mb-px border-b-2 px-1 pb-2 {{ $pestana($ruta) }}">{{ $texto }}</a>
     @endforeach

@@ -27,6 +27,13 @@ class Preconsultas
         ]);
     }
 
+    /** ¿Ya se tomó hoy la preconsulta de este paciente en el centro? */
+    public function tomadaHoy(string $pacienteId, string $centroId): bool
+    {
+        return Preconsulta::where('paciente_id', $pacienteId)->where('centro_id', $centroId)
+            ->whereDate('tomada_en', today())->exists();
+    }
+
     /** La última preconsulta de hoy del paciente en el centro que todavía no pasó a una consulta. */
     public function pendiente(string $pacienteId, string $centroId): ?Preconsulta
     {

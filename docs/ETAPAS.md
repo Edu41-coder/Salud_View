@@ -24,6 +24,10 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 12 | Historia Clínica v2 | Preconsulta de enfermería, control prenatal y crecimiento del niño con puntaje Z de la OMS; rol enfermería | ✅ |
 | 13 | Historia Clínica v3 | Tres módulos opcionales: odontograma con CPO-D/ceo-d, carnet de vacunas (PAI) compartido en la red y referencia y contrarreferencia entre centros | ✅ |
 | 14 | Avisos por SMS o WhatsApp | Confirmación y recordatorio de fichas, «faltan 3 turnos» y vacunas pendientes, con consentimiento, en una cola que funciona sin internet | ✅ |
+| 15 | Historia Clínica v4: materno-infantil | Carnet perinatal (CLAP) con parto y puerperio, suplementos del menor de 5 años y próximos controles | ⬜ |
+| 16 | Reserva por promotor de salud | El promotor de una comunidad saca fichas para sus vecinos desde su celular | ⬜ |
+| 17 | Idiomas originarios | Portal, ticket, pantalla y avisos en quechua, aymara y guaraní | ⬜ |
+| 18 | Atención de enfermería | Atenciones propias de enfermería (curaciones, inyectables, nebulizaciones…) con sus reportes, y la cola del día para la preconsulta | ✅ |
 
 ## Tablas que agrega cada etapa
 
@@ -48,6 +52,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 13 | Vacunas | `vac_esquema`, `vac_dosis` |
 | 13 | Referencias | `ref_referencias`, `ref_contrarreferencias` |
 | 14 | Núcleo | `notificaciones`; `pacientes.acepta_avisos` |
+| 18 | Historia Clínica | `hcl_atenciones_enfermeria`, `hcl_enfermeria_procedimientos`, `hcl_enfermeria_medicamentos`, `hcl_enfermeria_aclaraciones` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
 
@@ -534,6 +539,34 @@ Pendiente:
 
 ---
 
+## Etapa 18 — Atención de enfermería ✅
+
+**Objetivo:** que lo que enfermería hace sin médico (curaciones, inyectables, nebulizaciones…) quede registrado y cuente en los reportes, y que enfermería tenga en Citas la cola del día para tomar la preconsulta. Se adelantó a las etapas 15 a 17 porque enfermería entraba a Citas y no tenía ninguna pantalla.
+
+**Resultado (2026-12-10):** 249 pruebas pasando (`AtencionEnfermeriaTest`, la cola en `TurnosTest` y `PantallasTest`).
+
+Hecho:
+
+- **Atención de enfermería** en la historia clínica (`hcl_atenciones_enfermeria`, `Services/AtencionesEnfermeria`): motivo, signos vitales, **procedimientos** de un catálogo (`Enums/ProcedimientoEnfermeria`: curación, inyectable, nebulización, control de presión, retiro de puntos, toma de muestra, educación en salud, otro; al menos uno), observaciones y medicamentos aplicados. Motivo, observaciones y dosis van **cifrados**. La registran enfermería y médicos del centro (Gate `historia.acceder`) y la ven todos ellos en la historia del paciente; ventanilla, administrador y otros centros, no.
+- **Registro aparte de la consulta médica:** su autor la **corrige el mismo día**; desde el día siguiente queda cerrada y solo admite **aclaraciones** (`hcl_enfermeria_aclaraciones`), como la consulta.
+- **Receta interna:** si los medicamentos salen de la farmacia del centro (casilla marcada por defecto), se emite `RecetaEmitida` **una sola vez**, al registrar; Farmacia la recibe como una receta por entregar y la descuenta al entregar. Por eso los medicamentos no se corrigen: se aclaran.
+- **Cola para enfermería** en Citas (`/citas/enfermeria`, rol `enfermeria`, `TurnoPolicy::enfermeria`): los pacientes en espera o llamados de cada consultorio, en orden de atención, con nombre y edad (es una pantalla del personal, no la del pasillo). Historia Clínica pone el enlace «Tomar preconsulta» (o «Preconsulta tomada ✓») por `AccionesPaciente`, y la preconsulta **vuelve a la cola** al guardar (solo a direcciones de la misma aplicación). Con eso enfermería vuelve a ver el módulo Citas en su menú.
+- **Reporte «Atención de enfermería»** (`Services/ReporteEnfermeria`, Reportes → Enfermería): atenciones nuevas y repetidas por grupo de edad y sexo, procedimientos y atenciones con medicamentos de farmacia; descarga CSV y **consolidado municipal** (`historia.enfermeria`, mensual).
+- Datos de demostración (dos atenciones de enf. Ticona), pruebas (`AtencionEnfermeriaTest`, la cola en `TurnosTest`, `PantallasTest`), manuales de enfermería, historia clínica, farmacia y administrador, modelo de datos y CLAUDE.md actualizados.
+
+Decisiones:
+
+- **Dentro de Historia Clínica**, no un módulo aparte: es parte del expediente del paciente y usa sus signos, su acceso y su reporte.
+- **Catálogo fijo en un enum**, como los procedimientos de odontología: se ajusta en un solo lugar cuando el piloto lo revise; los valores guardados no se renombran.
+- **Sin botón «cerrar»:** la atención se cierra sola al terminar el día, para no dejar borradores olvidados.
+
+Pendiente:
+
+- [ ] Revisar con enfermería del piloto el catálogo de procedimientos y cómo los informa al SNIS.
+- [ ] Sugerir el medicamento del catálogo de Farmacia al escribirlo (hoy es texto libre; Farmacia lo sugiere al recibir la receta).
+
+---
+
 ## Módulos y próximos pasos posibles
 
 Cada módulo vive en `modulos/`, se activa por centro (`SALUD_MODULOS`) y se puede vender por separado (implementación, capacitación y soporte). Los tres se comunican solo por eventos del núcleo:
@@ -547,7 +580,7 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 | Módulo | Estado | Etapas |
 |---|---|---|
 | Citas (`cit_`) | ✅ Completo; piloto en campo pendiente | 1–7 |
-| Historia Clínica (`hcl_`) | ✅ Segunda versión (enfermería, prenatal, crecimiento) | 8, 12 |
+| Historia Clínica (`hcl_`) | ✅ Segunda versión (enfermería, prenatal, crecimiento) y atención de enfermería | 8, 12, 18 |
 | Farmacia (`far_`) | ✅ Primera versión | 9 |
 | Reportes SNIS (en cada módulo) | ✅ Primera versión | 10 |
 | Consolidado municipal (central) | ✅ Primera versión | 11 |
@@ -556,10 +589,46 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 | Referencias (`ref_`) | ✅ Primera versión (opcional; necesita `SALUD_RED_CLAVE`) | 13 |
 | Avisos por SMS o WhatsApp (núcleo) | ✅ Primera versión (canal por elegir) | 14 |
 
-Próximos pasos posibles (para elegir la Etapa 15):
+## Etapas que quedan
 
-- **Historia Clínica v4:** carnet perinatal (CLAP), parto y puerperio, suplementos del menor de 5 años.
-- **Reserva por promotor de salud** e **interfaz en quechua, aymara y guaraní** (también para los avisos).
+Propuestas a partir de lo pendiente de las etapas anteriores. El orden se puede cambiar; antes de empezar cada una se confirma su alcance. El piloto en campo (Etapa 7) sigue abierto en paralelo.
+
+### Etapa 15 — Historia Clínica v4: materno-infantil ⬜
+
+**Objetivo:** completar el seguimiento de la madre y el niño que empezó en la Etapa 12.
+
+- **Carnet perinatal (CLAP/OPS)** completo: antecedentes, controles con todos sus campos, exámenes (grupo y factor, hemoglobina, VIH, sífilis, glucemia, orina) y vacunas de la embarazada (dT, influenza; con el módulo Vacunas si está activo).
+- **Parto y puerperio:** registro del parto (fecha, tipo, establecimiento, quién lo atendió, complicaciones), datos del recién nacido (peso, talla, Apgar, edad gestacional) que lo registran como paciente, y controles de puerperio.
+- **Suplementos del menor de 5 años:** hierro, vitamina A y micronutrientes (chispitas), con su esquema por edad y el reporte para el SNIS. Como el esquema del PAI, se importa y no se inventa.
+- **Próximo control:** fecha sugerida en el control prenatal, de crecimiento y de vacunas; lista de faltantes y aviso por SMS o WhatsApp (Etapa 14) si el paciente lo aceptó.
+- **Reportes:** partos, puerperio y suplementos en el reporte de programas y en el consolidado municipal.
+- Antes de empezar: revisar con enfermería del piloto el formulario CLAP que usan y los indicadores del SNIS.
+
+### Etapa 16 — Reserva por promotor de salud ⬜
+
+**Objetivo:** que en las comunidades sin internet ni celular inteligente alguien pueda sacar la ficha por el paciente.
+
+- **Rol `promotor`**, ligado a un centro y a sus comunidades: busca o registra pacientes de su zona y les saca fichas en línea desde su celular, con un cupo diario limitado y sin acceso a datos clínicos.
+- La ficha queda a nombre del paciente (con su comprobante y código corto, que el promotor dicta o anota); la auditoría registra qué promotor la sacó.
+- Lista de sus reservas del día y de los pacientes que no se presentaron.
+- **Respuestas por SMS** (pendiente de la Etapa 14): «NO» para dejar de recibir avisos y «CANCELAR» para liberar la ficha, con un canal que reciba mensajes.
+- Indicador de fichas sacadas por promotor (solo cifras).
+
+### Etapa 17 — Idiomas originarios ⬜
+
+**Objetivo:** atender en el idioma del paciente (ya se guarda su idioma preferido desde la Etapa 1).
+
+- Interfaz del **portal del paciente**, el **ticket**, la **pantalla de turnos** (texto y voz, si el equipo tiene la voz) y los **avisos por SMS o WhatsApp** en quechua, aymara y guaraní, según el idioma del paciente.
+- Archivos de traducción en `lang/qu`, `lang/ay` y `lang/gn`, que pueda revisar y corregir un traductor sin tocar el código.
+- Las pantallas del personal siguen en castellano.
+- Antes de empezar: conseguir traductores que validen los textos con hablantes de cada zona.
+
+### Otros pendientes sueltos
+
+- Aviso al centro de destino cuando llega una referencia de emergencia (Etapa 13).
+- Cadena de frío y existencias de vacunas (Etapa 13).
+- Revisar con el PAI del SEDES el esquema de vacunación y con odontología del piloto sus procedimientos (Etapa 13).
+- Elegir y probar en campo el canal de avisos del piloto (Etapa 14).
 
 ## Decisiones tomadas
 
