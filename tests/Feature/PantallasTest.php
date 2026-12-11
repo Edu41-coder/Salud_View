@@ -181,6 +181,10 @@ class PantallasTest extends TestCase
             route('historia.enfermeria.edit', AtencionEnfermeria::whereDate('atendida_en', today())->firstOrFail()),
             route('historia.preconsultas.create', [$nino, 'volver' => route('citas.enfermeria.index')]),
             route('citas.inicio'), route('citas.enfermeria.index'),
+            // Etapa 15: parto y puerperio (Noemí), suplementos y seguimiento.
+            route('historia.embarazos.show', Embarazo::has('parto')->firstOrFail()),
+            route('historia.suplementos', $nino), route('historia.seguimiento'), route('historia.seguimiento', ['tipo' => 'suplemento']),
+            route('historia.reportes.programas', ['formato' => 'csv']),
         ] as $url) {
             $this->get($url)->assertOk();
         }

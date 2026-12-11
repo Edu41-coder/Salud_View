@@ -22,6 +22,7 @@ class ControlPrenatalRequest extends FormRequest
             'edema' => ['boolean'],
             'hierro' => ['boolean'],
             'observaciones' => ['nullable', 'string', 'max:2000'],
+            'proximo_control' => ['nullable', 'date', 'after:fecha', 'before:+1 year'],
         ];
     }
 
@@ -33,6 +34,7 @@ class ControlPrenatalRequest extends FormRequest
             'altura_uterina' => 'altura uterina',
             'fcf' => 'frecuencia cardiaca fetal',
             'presentacion' => 'presentación',
+            'proximo_control' => 'próximo control',
         ];
     }
 }

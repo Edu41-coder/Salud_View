@@ -41,7 +41,7 @@
     <div class="grid gap-6 lg:grid-cols-3">
         <section class="lg:col-span-2">
             <h2 class="mb-2 font-semibold text-slate-800">Controles ({{ $controles->count() }})</h2>
-            <x-tabla :columnas="['Fecha', 'Edad', 'Peso', 'Talla', 'Z P/E', 'Z T/E', 'Z P/T', 'Responsable']">
+            <x-tabla :columnas="['Fecha', 'Edad', 'Peso', 'Talla', 'Z P/E', 'Z T/E', 'Z P/T', 'Próximo', 'Responsable']">
                 @forelse ($controles->reverse() as $control)
                     <tr>
                         <td class="px-4 py-2 whitespace-nowrap text-slate-600">{{ $control->fecha->format('d/m/Y') }}</td>
@@ -52,10 +52,11 @@
                                    [$control->edad_dias < 731 ? IndicadorOms::PesoLongitud : IndicadorOms::PesoEstatura, $control->z_peso_talla]] as [$indicador, $valor])
                             <td class="px-4 py-2 {{ $colores[PuntajeZ::clasificar($indicador, $valor)[1]] }}">{{ $z($valor) }}</td>
                         @endforeach
+                        <td class="px-4 py-2 whitespace-nowrap text-slate-600">{{ $control->proximo_control?->format('d/m/Y') ?? '—' }}</td>
                         <td class="px-4 py-2 text-slate-600">{{ $control->personal->nombre_completo }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="px-4 py-6 text-center text-slate-500">Sin controles registrados en este centro.</td></tr>
+                    <tr><td colspan="9" class="px-4 py-6 text-center text-slate-500">Sin controles registrados en este centro.</td></tr>
                 @endforelse
             </x-tabla>
         </section>
@@ -73,6 +74,8 @@
                 <x-seleccion nombre="medicion" etiqueta="Cómo se midió" :opciones="$mediciones"
                              :valor="$paciente->fecha_nacimiento?->diffInDays(today()) < 731 ? 'acostado' : 'de_pie'" />
                 <x-campo nombre="perimetro_cefalico" etiqueta="Perímetro cefálico (cm, opcional)" tipo="number" step="0.1" inputmode="decimal" />
+                <x-campo nombre="proximo_control" etiqueta="Próximo control" tipo="date" :min="today()->addDay()->toDateString()"
+                         ayuda="Vacío: el sistema sugiere la fecha según la edad. Se avisa por SMS el día antes si la familia lo aceptó." />
                 <div>
                     <label for="campo-observaciones" class="block text-sm font-medium text-slate-700">Observaciones</label>
                     <textarea id="campo-observaciones" name="observaciones" rows="2" class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500">{{ old('observaciones') }}</textarea>

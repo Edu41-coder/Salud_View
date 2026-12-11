@@ -9,11 +9,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modulos\HistoriaClinica\Enums\DesenlaceEmbarazo;
+use Modulos\HistoriaClinica\Enums\ExamenPrenatal;
 use Modulos\HistoriaClinica\Models\ControlPrenatal;
+use Modulos\HistoriaClinica\Models\ExamenEmbarazo;
 use Modulos\HistoriaClinica\Models\Embarazo;
 
 /**
- * Control prenatal (Etapa 12): captar el embarazo, registrar sus controles y cerrarlo.
+ * Control prenatal (Etapa 12): captar el embarazo, registrar sus controles y exámenes
+ * (Etapa 15) y cerrarlo. El parto y el puerperio están en Partos.
  */
 class ControlesPrenatales
 {
@@ -46,7 +49,7 @@ class ControlesPrenatales
             'fum' => $fum,
             'fpp' => $fpp,
             'estado' => Embarazo::EN_CURSO,
-            ...array_intersect_key($datos, array_flip(['gestas', 'partos', 'cesareas', 'abortos', 'riesgo', 'factores_riesgo'])),
+            ...array_intersect_key($datos, array_flip(['gestas', 'partos', 'cesareas', 'abortos', 'peso_previo', 'talla_madre', 'planeado', 'riesgo', 'factores_riesgo'])),
         ]);
     }
 
@@ -74,12 +77,35 @@ class ControlesPrenatales
                 'fecha' => $fecha,
                 'numero' => (int) ControlPrenatal::where('embarazo_id', $embarazo->id)->max('numero') + 1,
                 'edad_gestacional' => $dias,
+                // Sin fecha, la sugerida para esa edad gestacional (si todavía no pasó la FPP).
+                'proximo_control' => filled($datos['proximo_control'] ?? null)
+                    ? $datos['proximo_control']
+                    : ($fecha->lt($embarazo->fpp) ? ProximoControl::sugerir(ProximoControl::PRENATAL, $dias, $fecha)?->min($embarazo->fpp) : null),
                 ...array_intersect_key($datos, array_flip([
                     'peso', 'presion_sistolica', 'presion_diastolica', 'altura_uterina', 'fcf', 'presentacion',
                     'movimientos_fetales', 'edema', 'hierro', 'observaciones',
                 ])),
             ]);
         });
+    }
+
+    /**
+     * Examen de la embarazada (grupo y factor, hemoglobina, VIH, sífilis…). El resultado se
+     * guarda cifrado; «alterado» (reactivo, anemia…) lo marca quien lo registra.
+     *
+     * @param  array{tipo: string, fecha: string, resultado: string, alterado?: bool}  $datos
+     */
+    public function registrarExamen(Embarazo $embarazo, Personal $personal, array $datos): ExamenEmbarazo
+    {
+        return ExamenEmbarazo::create([
+            'embarazo_id' => $embarazo->id,
+            'centro_id' => $personal->centro_id,
+            'personal_id' => $personal->id,
+            'fecha' => $datos['fecha'],
+            'tipo' => ExamenPrenatal::from($datos['tipo']),
+            'resultado' => $datos['resultado'],
+            'alterado' => (bool) ($datos['alterado'] ?? false),
+        ]);
     }
 
     public function cerrar(Embarazo $embarazo, DesenlaceEmbarazo $desenlace, CarbonImmutable $fecha): void

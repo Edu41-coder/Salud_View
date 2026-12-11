@@ -20,6 +20,9 @@ class EmbarazoRequest extends FormRequest
             'partos' => ['required', 'integer', 'between:0,30'],
             'cesareas' => ['required', 'integer', 'between:0,30'],
             'abortos' => ['required', 'integer', 'between:0,30'],
+            'peso_previo' => ['nullable', 'numeric', 'between:25,250'],
+            'talla_madre' => ['nullable', 'numeric', 'between:100,220'],
+            'planeado' => ['nullable', 'boolean'],
             'riesgo' => ['required', Rule::enum(RiesgoEmbarazo::class)],
             'factores_riesgo' => ['nullable', 'string', 'max:2000'],
         ];
@@ -32,6 +35,8 @@ class EmbarazoRequest extends FormRequest
             'fpp' => 'fecha probable de parto',
             'cesareas' => 'cesáreas',
             'factores_riesgo' => 'factores de riesgo',
+            'peso_previo' => 'peso antes del embarazo',
+            'talla_madre' => 'talla',
         ];
     }
 }

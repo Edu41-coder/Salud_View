@@ -37,4 +37,28 @@ return [
     */
     'prenatal_precoz_dias' => 140,
 
+    /*
+    | Materno-infantil (Etapa 15). Puerperio: días después del parto en que se registran sus
+    | controles. Primer control de puerperio «precoz» si es en los primeros días indicados.
+    */
+    'puerperio_dias' => 42,
+    'puerperio_precoz_dias' => 7,
+
+    /*
+    | Próximo control que se sugiere al registrar un control (el personal lo cambia si hace
+    | falta). Cada fila: [hasta esta edad en días (null = en adelante), cada cuántos días].
+    | Prenatal: por edad gestacional; crecimiento: por edad del niño. Revisa estos plazos con
+    | la norma vigente y el programa del SEDES antes de usarlos.
+    */
+    'proximo_control' => [
+        'prenatal' => [[196, 28], [252, 14], [null, 7]],
+        'crecimiento' => [[365, 30], [730, 60], [null, 180]],
+    ],
+
+    /*
+    | Aviso por SMS o WhatsApp el día antes del próximo control (Etapa 15), solo a quien
+    | aceptó avisos. false para no enviarlos.
+    */
+    'recordar_controles' => env('SALUD_HISTORIA_RECORDAR_CONTROLES', true),
+
 ];

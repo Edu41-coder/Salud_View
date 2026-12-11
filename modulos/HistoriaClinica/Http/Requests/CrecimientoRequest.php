@@ -17,6 +17,7 @@ class CrecimientoRequest extends FormRequest
             'medicion' => ['required', Rule::enum(Medicion::class)],
             'perimetro_cefalico' => ['nullable', 'numeric', 'between:20,60'],
             'observaciones' => ['nullable', 'string', 'max:2000'],
+            'proximo_control' => ['nullable', 'date', 'after:fecha', 'before:+1 year'],
         ];
     }
 
@@ -26,6 +27,7 @@ class CrecimientoRequest extends FormRequest
             'talla' => 'longitud o estatura',
             'medicion' => 'forma de medir',
             'perimetro_cefalico' => 'perímetro cefálico',
+            'proximo_control' => 'próximo control',
         ];
     }
 }

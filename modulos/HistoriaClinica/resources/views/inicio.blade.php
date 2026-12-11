@@ -29,6 +29,9 @@
         </section>
     @endif
 
+    <p class="-mt-4 mb-8 text-sm"><a href="{{ route('historia.seguimiento') }}" class="font-medium text-teal-700 hover:underline">Seguimiento materno-infantil →</a>
+        <span class="text-slate-500">controles atrasados y suplementos que tocan</span></p>
+
     <section class="mb-8">
         <h2 class="mb-2 font-semibold text-slate-800">Preconsultas de hoy ({{ $preconsultasHoy->count() }})</h2>
         <x-tabla :columnas="['Hora', 'Paciente', 'PA', 'Temp.', 'Peso', 'Estado']">

@@ -16,6 +16,8 @@ use Modulos\HistoriaClinica\Models\Embarazo;
 use Modulos\HistoriaClinica\Services\ControlesCrecimiento;
 use Modulos\HistoriaClinica\Services\ControlesPrenatales;
 use Modulos\HistoriaClinica\Services\AtencionesEnfermeria;
+use Modulos\HistoriaClinica\Services\Partos;
+use Modulos\HistoriaClinica\Services\Suplementos;
 use Modulos\HistoriaClinica\Services\Preconsultas;
 
 /**
@@ -105,6 +107,8 @@ class HistoriaDemoSeeder extends Seeder
         }
 
         $prenatal = app(ControlesPrenatales::class);
+        $embarazos = [];
+        $ninos = [];
         $crecimiento = app(ControlesCrecimiento::class);
         $nuevo = fn (array $datos) => Paciente::factory()->create(['centro_registro_id' => $enfermera->centro_id, ...$datos]);
 
@@ -112,7 +116,7 @@ class HistoriaDemoSeeder extends Seeder
         foreach ([['Lucía', 27, 26, 'bajo', [10, 16, 22]], ['Noemí', 17, 37, 'alto', [12, 20, 28, 34, 36]]] as [$nombre, $edad, $semanas, $riesgo, $controles]) {
             $madre = $nuevo(['nombres' => $nombre, 'sexo' => Sexo::Femenino, 'fecha_nacimiento' => now()->subYears($edad)->subDays(40)]);
             $fum = today()->subWeeks($semanas);
-            $embarazo = $prenatal->captar($madre, $enfermera, [
+            $embarazo = $embarazos[$nombre] = $prenatal->captar($madre, $enfermera, [
                 'fum' => $fum->toDateString(), 'gestas' => $edad > 20 ? 2 : 1, 'partos' => $edad > 20 ? 1 : 0, 'cesareas' => 0, 'abortos' => 0,
                 'riesgo' => $riesgo, 'factores_riesgo' => $riesgo === 'alto' ? 'Adolescente.' : null,
             ]);
@@ -132,7 +136,7 @@ class HistoriaDemoSeeder extends Seeder
             ['Mateo', Sexo::Masculino, 420, [[30, 4.5, 54.5, 'acostado'], [120, 6.9, 63.0, 'acostado'], [240, 8.4, 70.1, 'acostado'], [390, 9.6, 75.8, 'acostado']]],
             ['Valentina', Sexo::Femenino, 1150, [[760, 10.9, 84.2, 'de_pie'], [1120, 12.6, 92.5, 'de_pie']]],
         ] as [$nombre, $sexo, $dias, $controles]) {
-            $nino = $nuevo(['nombres' => $nombre, 'sexo' => $sexo, 'fecha_nacimiento' => today()->subDays($dias)]);
+            $nino = $ninos[$nombre] = $nuevo(['nombres' => $nombre, 'sexo' => $sexo, 'fecha_nacimiento' => today()->subDays($dias)]);
             foreach ($controles as [$edad, $peso, $talla, $medicion]) {
                 $crecimiento->registrar($nino, $enfermera, [
                     'fecha' => $nino->fecha_nacimiento->copy()->addDays($edad)->toDateString(), 'peso' => $peso, 'talla' => $talla, 'medicion' => $medicion,
@@ -146,6 +150,27 @@ class HistoriaDemoSeeder extends Seeder
             'presion_sistolica' => 128, 'presion_diastolica' => 82, 'frecuencia_cardiaca' => 78, 'temperatura' => 37.1,
             'saturacion' => 95, 'peso' => 66.5, 'talla' => 157, 'nota' => 'Refiere dolor de cabeza desde ayer.',
         ]);
+
+        // Etapa 15: exámenes de Lucía, el parto de Noemí (hace 4 días) con su control de puerperio y
+        // suplementos de Mateo y Valentina.
+        foreach ([['grupo_factor', 'O Rh+', false], ['hemoglobina', '10,6 g/dl', true], ['vih', 'No reactivo', false], ['sifilis', 'No reactivo', false]] as [$tipo, $resultado, $alterado]) {
+            $prenatal->registrarExamen($embarazos['Lucía'], $enfermera, ['tipo' => $tipo, 'fecha' => today()->subWeeks(12)->toDateString(), 'resultado' => $resultado, 'alterado' => $alterado]);
+        }
+        $partos = app(Partos::class);
+        $partos->registrar($embarazos['Noemí'], $enfermera, [
+            'fecha_hora' => now()->subDays(4)->setTime(5, 40)->toDateTimeString(), 'tipo' => 'vaginal', 'lugar' => 'este_centro', 'atendido_por' => 'enfermeria',
+            'recien_nacidos' => [['sexo' => 'F', 'vivo' => true, 'peso_gramos' => 2950, 'talla' => 48.5, 'perimetro_cefalico' => 33.5, 'apgar_1' => 8, 'apgar_5' => 9]],
+        ]);
+        $partos->registrarPuerperio($embarazos['Noemí'], $enfermera, [
+            'fecha' => today()->subDays(2)->toDateString(), 'presion_sistolica' => 110, 'presion_diastolica' => 70, 'temperatura' => 36.7,
+            'involucion_normal' => true, 'loquios_normales' => true, 'lactancia_exclusiva' => true, 'anticoncepcion' => 'implante', 'hierro' => true,
+            'proximo_control' => today()->addDays(5)->toDateString(),
+        ]);
+        (new SuplementosSeeder)->run(); // por si no se cargaron los datos base
+        $suplementos = app(Suplementos::class);
+        $suplementos->entregar($ninos['Mateo'], $enfermera, 'VITA', 1, $ninos['Mateo']->fecha_nacimiento->copy()->addDays(185)->toDateString());
+        $suplementos->entregar($ninos['Mateo'], $enfermera, 'CHISPITAS', 1, $ninos['Mateo']->fecha_nacimiento->copy()->addDays(190)->toDateString());
+        $suplementos->entregar($ninos['Valentina'], $enfermera, 'HIERRO', 1, $ninos['Valentina']->fecha_nacimiento->copy()->addDays(760)->toDateString());
 
         // Etapa 18: atenciones de enfermería (una de hace tres días, ya cerrada, y una de hoy).
         $atenciones = app(AtencionesEnfermeria::class);

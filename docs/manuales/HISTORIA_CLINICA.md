@@ -28,9 +28,9 @@ Las **alergias** del paciente aparecen en rojo arriba de la consulta. Se cargan 
 
 Al pulsar **Finalizar atención** en el consultorio, la consulta queda vinculada a la cita. Si no escribiste nada para ese paciente, queda un borrador pendiente en **Consultas sin cerrar**: complétalo y ciérralo el mismo día. Un borrador vacío se puede **descartar**.
 
-## Control prenatal y crecimiento
+## Control prenatal, parto y crecimiento
 
-En la historia de una paciente aparece la tarjeta **Control prenatal**, y en la de un menor de 5 años, **Crecimiento** (con el puntaje Z y las gráficas de la OMS). Los registra normalmente enfermería, pero también puedes hacerlo tú: ver el [manual de enfermería](ENFERMERIA.md).
+En la historia de una paciente aparece la tarjeta **Control prenatal** (con los exámenes, el parto y el puerperio), y en la de un menor de 5 años, **Crecimiento** (con el puntaje Z, las gráficas de la OMS y los suplementos). Los registra normalmente enfermería, pero también puedes hacerlo tú: ver el [manual de enfermería](ENFERMERIA.md).
 
 ## Quién ve qué
 
@@ -48,7 +48,7 @@ En el menú **Reportes** (los ven los médicos, enfermería y el administrador d
 - **Producción de consulta externa:** consultas **nuevas** (la primera del año del paciente en el centro) y **repetidas**, por grupo de edad y sexo, por servicio y por profesional.
 - **Morbilidad (CIE-10):** los diagnósticos más frecuentes por grupo de edad. Por defecto cuenta el diagnóstico **principal** de cada consulta; con «Incluir diagnósticos secundarios», todos.
 - **Vigilancia epidemiológica semanal:** casos de EDA, IRA, neumonía, dengue, Chagas, tuberculosis y otros eventos en la semana epidemiológica (domingo a sábado). Por defecto muestra la semana pasada, que es la que se notifica.
-- **Control prenatal y crecimiento:** controles prenatales y de crecimiento del menor de 5 años, con su estado nutricional.
+- **Programas materno-infantiles:** control prenatal y exámenes, partos y recién nacidos, puerperio, crecimiento del menor de 5 años con su estado nutricional y suplementos.
 - **Atención de enfermería:** atenciones nuevas y repetidas por edad y sexo, y procedimientos.
 
 Solo cuentan las consultas **cerradas**: cierra los borradores antes de sacar el informe. La edad se calcula a la fecha de la consulta. **Descargar para Excel (CSV)** baja el detalle completo para copiarlo al formulario del SNIS.

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Modulos\HistoriaClinica\Enums\DesenlaceEmbarazo;
 use Modulos\HistoriaClinica\Enums\RiesgoEmbarazo;
 
@@ -32,7 +33,7 @@ class Embarazo extends Model
 
     protected $fillable = [
         'centro_id', 'paciente_id', 'personal_id', 'fum', 'fpp', 'gestas', 'partos', 'cesareas', 'abortos',
-        'riesgo', 'factores_riesgo', 'estado', 'terminado_en', 'desenlace',
+        'peso_previo', 'talla_madre', 'planeado', 'riesgo', 'factores_riesgo', 'estado', 'terminado_en', 'desenlace',
     ];
 
     protected function casts(): array
@@ -44,6 +45,9 @@ class Embarazo extends Model
             'riesgo' => RiesgoEmbarazo::class,
             'desenlace' => DesenlaceEmbarazo::class,
             'factores_riesgo' => 'encrypted',
+            'peso_previo' => 'decimal:2',
+            'talla_madre' => 'decimal:1',
+            'planeado' => 'boolean',
         ];
     }
 
@@ -60,6 +64,27 @@ class Embarazo extends Model
     public function controles(): HasMany
     {
         return $this->hasMany(ControlPrenatal::class)->orderBy('numero');
+    }
+
+    public function examenes(): HasMany
+    {
+        return $this->hasMany(ExamenEmbarazo::class)->orderBy('fecha');
+    }
+
+    public function parto(): HasOne
+    {
+        return $this->hasOne(Parto::class);
+    }
+
+    public function controlesPuerperio(): HasMany
+    {
+        return $this->hasMany(ControlPuerperio::class)->orderBy('numero');
+    }
+
+    /** Terminó en parto o cesárea: admite el registro del parto y los controles de puerperio. */
+    public function terminoEnParto(): bool
+    {
+        return in_array($this->desenlace, [DesenlaceEmbarazo::Parto, DesenlaceEmbarazo::Cesarea], true);
     }
 
     public function enCurso(): bool

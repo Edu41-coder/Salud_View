@@ -11,6 +11,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Modulos\HistoriaClinica\Enums\EstadoConsulta;
+use Modulos\HistoriaClinica\Models\RecienNacido;
 
 /**
  * Reportes de la consulta externa para el SNIS (Etapa 10): producción, morbilidad y
@@ -153,9 +154,10 @@ class ReportesClinicos
 
     /**
      * Programas de enfermería (Etapa 12): control prenatal y control de crecimiento del
-     * menor de 5 años. Todas las cifras son mapas sumables (sirven tal cual al consolidado).
+     * menor de 5 años; parto, puerperio, exámenes de la embarazada y suplementos (Etapa 15).
+     * Todas las cifras son mapas sumables (sirven tal cual al consolidado).
      *
-     * @return array{prenatal: array<string, mixed>, crecimiento: array<string, mixed>}
+     * @return array{prenatal: array<string, mixed>, crecimiento: array<string, mixed>, parto: array<string, mixed>, puerperio: array<string, int>, examenes: array<string, array<string, int>>, suplementos: array<string, int>}
      */
     public function programas(string $centroId, Periodo $periodo): array
     {
@@ -212,8 +214,46 @@ class ReportesClinicos
 
         $menor = fn (?string $z, float $limite) => $z !== null && (float) $z < $limite;
 
+        $partos = DB::table('hcl_partos')->where('centro_id', $centroId)
+            ->whereBetween('fecha_hora', $periodo->rango())
+            ->get(['id', 'tipo', 'lugar', 'atendido_por', 'complicado']);
+        $nacidos = DB::table('hcl_recien_nacidos')->whereIn('parto_id', $partos->pluck('id'))
+            ->get(['vivo', 'peso_gramos', 'apgar_5']);
+
+        $puerperio = DB::table('hcl_controles_puerperio')->where('centro_id', $centroId)
+            ->whereBetween('fecha', [$desde, $hasta])
+            ->get(['numero', 'dias_posparto', 'lactancia_exclusiva', 'anticoncepcion']);
+        $primeros = $puerperio->where('numero', 1);
+
+        $examenes = [];
+        foreach (DB::table('hcl_examenes_prenatales')->where('centro_id', $centroId)->whereBetween('fecha', [$desde, $hasta])
+            ->selectRaw('tipo, COUNT(*) as n, SUM(alterado) as alterados')->groupBy('tipo')->get() as $e) {
+            $examenes[$e->tipo] = ['realizados' => (int) $e->n, 'alterados' => (int) $e->alterados];
+        }
+
         return [
             'prenatal' => $prenatal,
+            'parto' => [
+                'partos' => $partos->count(),
+                'por_tipo' => $partos->countBy('tipo')->all(),
+                'por_lugar' => $partos->countBy('lugar')->all(),
+                'por_atendido' => $partos->countBy('atendido_por')->all(),
+                'complicados' => $partos->filter(fn (object $p) => (bool) $p->complicado)->count(),
+                'nacidos_vivos' => $nacidos->filter(fn (object $n) => (bool) $n->vivo)->count(),
+                'nacidos_muertos' => $nacidos->reject(fn (object $n) => (bool) $n->vivo)->count(),
+                'bajo_peso' => $nacidos->filter(fn (object $n) => (bool) $n->vivo && $n->peso_gramos !== null && $n->peso_gramos < RecienNacido::BAJO_PESO_GRAMOS)->count(),
+                'apgar_bajo' => $nacidos->filter(fn (object $n) => (bool) $n->vivo && $n->apgar_5 !== null && $n->apgar_5 < 7)->count(),
+            ],
+            'puerperio' => [
+                'controles' => $puerperio->count(),
+                'primeros' => $primeros->count(),
+                'primeros_precoz' => $primeros->filter(fn (object $c) => $c->dias_posparto <= (int) config('historia.puerperio_precoz_dias', 7))->count(),
+                'lactancia_exclusiva' => $puerperio->filter(fn (object $c) => (bool) $c->lactancia_exclusiva)->count(),
+                'con_metodo' => $puerperio->filter(fn (object $c) => $c->anticoncepcion !== null && $c->anticoncepcion !== 'ninguno')->count(),
+            ],
+            'examenes' => $examenes,
+            'suplementos' => DB::table('hcl_suplementos')->where('centro_id', $centroId)->whereBetween('fecha', [$desde, $hasta])
+                ->selectRaw('suplemento, COUNT(*) as n')->groupBy('suplemento')->pluck('n', 'suplemento')->map(fn ($n) => (int) $n)->all(),
             'crecimiento' => [
                 'controles' => $controles->count(),
                 'por_edad' => $porEdad,

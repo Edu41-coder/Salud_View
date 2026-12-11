@@ -188,6 +188,16 @@ php artisan salud:pai C:\instalacion\esquema-pai.csv
 
 El archivo reemplaza el esquema completo: las dosis que no estén en él dejan de mostrarse en el carnet (las ya aplicadas se conservan). Debe ser **el mismo en todos los centros del municipio**, porque el carnet se comparte entre ellos.
 
+#### Esquema de suplementos del menor de 5 años
+
+La historia clínica trae un esquema **de referencia** de vitamina A, micronutrientes («chispitas») y hierro (`modulos/HistoriaClinica/database/seeders/suplementos-referencia.csv`), que se carga con `php artisan db:seed`. **Revísalo con el programa de nutrición del SEDES** antes de usarlo. Si cambia, prepara un CSV con las columnas `suplemento;nombre;dosis;etiqueta;cantidad;edad_dias;edad_maxima_dias` (edades en días) y cárgalo:
+
+```bat
+php artisan salud:suplementos C:\instalacion\suplementos.csv
+```
+
+El archivo reemplaza el esquema; las entregas ya registradas se conservan. Los plazos sugeridos para el próximo control (prenatal y de crecimiento) están en `modulos/HistoriaClinica/config/historia.php` (`proximo_control`): revísalos también con la norma vigente. El aviso del día antes (`salud:recordar-controles`, a las 09:00) se apaga con `SALUD_HISTORIA_RECORDAR_CONTROLES=false`.
+
 #### Módulos opcionales
 
 Cada módulo se activa o se quita en `SALUD_MODULOS` sin tocar los demás. Después de agregar uno, corre `php artisan migrate` (crea sus tablas) y `php artisan optimize`. Al quitarlo, sus tablas quedan en la base sin uso.

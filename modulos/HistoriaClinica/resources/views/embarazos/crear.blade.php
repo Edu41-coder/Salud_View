@@ -19,6 +19,15 @@
             </div>
         </fieldset>
 
+        <fieldset>
+            <legend class="text-sm font-medium text-slate-700">Datos de la madre (carnet perinatal)</legend>
+            <div class="mt-1 grid gap-4 sm:grid-cols-3">
+                <x-campo nombre="peso_previo" etiqueta="Peso antes del embarazo (kg)" tipo="number" step="0.1" inputmode="decimal" />
+                <x-campo nombre="talla_madre" etiqueta="Talla (cm)" tipo="number" step="0.1" inputmode="decimal" />
+                <x-seleccion nombre="planeado" etiqueta="¿Embarazo planeado?" :opciones="['1' => 'Sí', '0' => 'No']" vacio="No se sabe" />
+            </div>
+        </fieldset>
+
         <x-seleccion nombre="riesgo" etiqueta="Riesgo obstétrico" :opciones="$riesgos" valor="bajo" />
 
         <div>

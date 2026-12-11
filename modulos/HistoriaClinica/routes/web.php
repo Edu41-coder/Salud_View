@@ -9,6 +9,8 @@ use Modulos\HistoriaClinica\Http\Controllers\EmbarazoController;
 use Modulos\HistoriaClinica\Http\Controllers\HistoriaController;
 use Modulos\HistoriaClinica\Http\Controllers\PreconsultaController;
 use Modulos\HistoriaClinica\Http\Controllers\ReporteController;
+use Modulos\HistoriaClinica\Http\Controllers\SeguimientoController;
+use Modulos\HistoriaClinica\Http\Controllers\SuplementoController;
 
 /*
 | Rutas web del módulo Historia Clínica (prefijo /historia, nombres historia.*, requieren sesión).
@@ -58,3 +60,11 @@ Route::get('enfermeria/{atencion}', [AtencionEnfermeriaController::class, 'show'
 Route::get('enfermeria/{atencion}/corregir', [AtencionEnfermeriaController::class, 'edit'])->name('enfermeria.edit');
 Route::put('enfermeria/{atencion}', [AtencionEnfermeriaController::class, 'update'])->name('enfermeria.update');
 Route::post('enfermeria/{atencion}/aclaraciones', [AtencionEnfermeriaController::class, 'aclarar'])->name('enfermeria.aclarar');
+
+// Etapa 15: materno-infantil (exámenes, parto, puerperio, suplementos y seguimiento).
+Route::post('embarazos/{embarazo}/examenes', [EmbarazoController::class, 'examen'])->name('embarazos.examen');
+Route::post('embarazos/{embarazo}/parto', [EmbarazoController::class, 'parto'])->name('embarazos.parto');
+Route::post('embarazos/{embarazo}/puerperio', [EmbarazoController::class, 'puerperio'])->name('embarazos.puerperio');
+Route::get('pacientes/{paciente}/suplementos', [SuplementoController::class, 'show'])->name('suplementos');
+Route::post('pacientes/{paciente}/suplementos', [SuplementoController::class, 'store'])->name('suplementos.store');
+Route::get('seguimiento', SeguimientoController::class)->name('seguimiento');

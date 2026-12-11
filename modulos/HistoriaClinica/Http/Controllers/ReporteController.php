@@ -10,7 +10,12 @@ use App\Support\Periodo;
 use App\Support\SemanaEpidemiologica;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Modulos\HistoriaClinica\Enums\AtendidoPor;
+use Modulos\HistoriaClinica\Enums\ExamenPrenatal;
+use Modulos\HistoriaClinica\Enums\LugarParto;
 use Modulos\HistoriaClinica\Enums\ProcedimientoEnfermeria;
+use Modulos\HistoriaClinica\Enums\TipoParto;
+use Modulos\HistoriaClinica\Models\EsquemaSuplemento;
 use Modulos\HistoriaClinica\Services\ReporteEnfermeria;
 use Modulos\HistoriaClinica\Services\ReportesClinicos;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -182,6 +187,34 @@ class ReporteController extends Controller
         $filas[] = ['Talla baja (talla para la edad < −2 DE)', $c['talla_baja'] ?? 0];
         $filas[] = ['Bajo peso (peso para la edad < −2 DE)', $c['bajo_peso'] ?? 0];
 
+        $parto = $datos['parto'] ?? [];
+        $filas[] = [];
+        $filas[] = ['Parto', 'Cantidad'];
+        foreach (self::ETIQUETAS_PARTO as $clave => $texto) {
+            $filas[] = [$texto, $parto[$clave] ?? 0];
+        }
+        foreach ([['por_tipo', TipoParto::class], ['por_lugar', LugarParto::class], ['por_atendido', AtendidoPor::class]] as [$clave, $enum]) {
+            foreach ($enum::cases() as $caso) {
+                $filas[] = [$caso->etiqueta(), $parto[$clave][$caso->value] ?? 0];
+            }
+        }
+        $filas[] = [];
+        $filas[] = ['Puerperio', 'Cantidad'];
+        foreach (self::ETIQUETAS_PUERPERIO as $clave => $texto) {
+            $filas[] = [$texto, $datos['puerperio'][$clave] ?? 0];
+        }
+        $filas[] = [];
+        $filas[] = ['Exámenes de la embarazada', 'Realizados', 'Alterados'];
+        foreach (ExamenPrenatal::cases() as $examen) {
+            $e = $datos['examenes'][$examen->value] ?? [];
+            $filas[] = [$examen->etiqueta(), $e['realizados'] ?? 0, $e['alterados'] ?? 0];
+        }
+        $filas[] = [];
+        $filas[] = ['Suplementos del menor de 5 años', 'Entregas'];
+        foreach (self::nombresSuplementos($datos['suplementos'] ?? []) as $codigo => $nombre) {
+            $filas[] = [$nombre, $datos['suplementos'][$codigo] ?? 0];
+        }
+
         return $filas;
     }
 
@@ -193,6 +226,36 @@ class ReporteController extends Controller
         'con_hierro' => 'Controles con entrega de sulfato ferroso',
         'alto_riesgo' => 'Embarazadas de alto riesgo controladas',
     ];
+
+    public const ETIQUETAS_PARTO = [
+        'partos' => 'Partos registrados',
+        'complicados' => 'Partos con complicaciones',
+        'nacidos_vivos' => 'Nacidos vivos',
+        'nacidos_muertos' => 'Nacidos muertos',
+        'bajo_peso' => 'Nacidos vivos con bajo peso (< 2500 g)',
+        'apgar_bajo' => 'Nacidos vivos con Apgar < 7 a los 5 minutos',
+    ];
+
+    public const ETIQUETAS_PUERPERIO = [
+        'controles' => 'Controles de puerperio',
+        'primeros' => 'Primeros controles',
+        'primeros_precoz' => 'Primeros controles en la primera semana',
+        'lactancia_exclusiva' => 'Controles con lactancia materna exclusiva',
+        'con_metodo' => 'Controles con método anticonceptivo elegido',
+    ];
+
+    /**
+     * Nombres de los suplementos del esquema (y los códigos de las cifras que ya no estén).
+     *
+     * @param  array<string, int>  $cifras
+     * @return array<string, string>
+     */
+    public static function nombresSuplementos(array $cifras = []): array
+    {
+        $nombres = EsquemaSuplemento::orderBy('orden')->pluck('nombre', 'suplemento')->all();
+
+        return $nombres + array_combine(array_keys($cifras), array_keys($cifras));
+    }
 
     public const GRUPOS_CRECIMIENTO = ['menor_1' => 'Menores de 1 año', 'de_1' => '1 año', 'de_2_a_4' => '2 a 4 años'];
 

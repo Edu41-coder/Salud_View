@@ -26,7 +26,10 @@
                 @foreach ($anteriores as $embarazo)
                     <li><a href="{{ route('historia.embarazos.show', $embarazo) }}" class="text-teal-700 hover:underline">
                         FPP {{ $embarazo->fpp->format('d/m/Y') }}</a>
-                        <span class="text-slate-500">· {{ $embarazo->desenlace?->etiqueta() }} · {{ $embarazo->controles_count }} control(es)</span></li>
+                        <span class="text-slate-500">· {{ $embarazo->desenlace?->etiqueta() }}{{ $embarazo->terminado_en ? ' el '.$embarazo->terminado_en->format('d/m/Y') : '' }} · {{ $embarazo->controles_count }} control(es)</span>
+                        @if ($embarazo->terminoEnParto() && $embarazo->terminado_en?->gte(today()->subDays((int) config('historia.puerperio_dias', 42))))
+                            <span class="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-800">en puerperio</span>
+                        @endif</li>
                 @endforeach
             </ul>
         @elseif (! $enCurso)
@@ -39,7 +42,12 @@
     <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <div class="mb-3 flex items-center justify-between gap-2">
             <h2 class="font-semibold text-slate-800">Crecimiento</h2>
-            <a href="{{ route('historia.crecimiento', $paciente) }}" class="text-sm text-teal-700 hover:underline">{{ $menorDeCinco ? 'Controles y gráficas' : 'Ver controles' }}</a>
+            <span class="flex gap-3">
+                <a href="{{ route('historia.crecimiento', $paciente) }}" class="text-sm text-teal-700 hover:underline">{{ $menorDeCinco ? 'Controles y gráficas' : 'Ver controles' }}</a>
+                @if ($menorDeCinco)
+                    <a href="{{ route('historia.suplementos', $paciente) }}" class="text-sm text-teal-700 hover:underline">Suplementos</a>
+                @endif
+            </span>
         </div>
         @if ($crecimiento)
             @php([$texto, $nivel] = PuntajeZ::clasificar($crecimiento->edad_dias < 731 ? IndicadorOms::PesoLongitud : IndicadorOms::PesoEstatura, $crecimiento->z_peso_talla))

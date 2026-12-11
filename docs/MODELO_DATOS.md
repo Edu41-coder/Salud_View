@@ -47,6 +47,12 @@ erDiagram
     pacientes ||--o{ hcl_embarazos : tiene
     hcl_embarazos ||--o{ hcl_controles_prenatales : tiene
     pacientes ||--o{ hcl_controles_crecimiento : tiene
+    hcl_embarazos ||--o{ hcl_examenes_prenatales : tiene
+    hcl_embarazos ||--o| hcl_partos : "termina en"
+    hcl_partos ||--o{ hcl_recien_nacidos : nacen
+    hcl_recien_nacidos |o--o| pacientes : "se registra como"
+    hcl_embarazos ||--o{ hcl_controles_puerperio : tiene
+    pacientes ||--o{ hcl_suplementos : recibe
     pacientes ||--o{ hcl_atenciones_enfermeria : tiene
     hcl_atenciones_enfermeria ||--o{ hcl_enfermeria_procedimientos : incluye
     hcl_atenciones_enfermeria ||--o{ hcl_enfermeria_medicamentos : aplica
@@ -463,8 +469,8 @@ Signos vitales que toma enfermería antes de la consulta. Los que la consulta no
 
 | Tabla | Columnas |
 |---|---|
-| `hcl_embarazos` | id, centro_id, paciente_id, personal_id (quien lo captó), fum date (nullable), fpp date, gestas, partos, cesareas, abortos, riesgo (`bajo`, `alto`), factores_riesgo 🔒, estado (`en_curso`, `terminado`), terminado_en, desenlace (`parto`, `cesarea`, `aborto`, `referida`, `otro`), timestamps |
-| `hcl_controles_prenatales` | id, embarazo_id (FK), centro_id, personal_id, fecha, numero (único por embarazo), edad_gestacional (días, desde la FUM o FPP − 280), peso, presion_sistolica, presion_diastolica, altura_uterina, fcf, presentacion (`cefalica`, `podalica`, `transversa`), movimientos_fetales (nullable), edema, hierro, observaciones 🔒, timestamps |
+| `hcl_embarazos` | id, centro_id, paciente_id, personal_id (quien lo captó), fum date (nullable), fpp date, gestas, partos, cesareas, abortos, peso_previo, talla_madre, planeado (nullable; Etapa 15), riesgo (`bajo`, `alto`), factores_riesgo 🔒, estado (`en_curso`, `terminado`), terminado_en, desenlace (`parto`, `cesarea`, `aborto`, `referida`, `otro`), timestamps |
+| `hcl_controles_prenatales` | id, embarazo_id (FK), centro_id, personal_id, fecha, numero (único por embarazo), edad_gestacional (días, desde la FUM o FPP − 280), peso, presion_sistolica, presion_diastolica, altura_uterina, fcf, presentacion (`cefalica`, `podalica`, `transversa`), movimientos_fetales (nullable), edema, hierro, proximo_control (date, nullable; Etapa 15), observaciones 🔒, timestamps |
 
 ### `hcl_controles_crecimiento` 🔒 — Etapa 12
 
@@ -477,6 +483,7 @@ Signos vitales que toma enfermería antes de la consulta. Los que la consulta no
 | peso, talla, perimetro_cefalico | decimal | kg, cm, cm (perímetro nullable) |
 | medicion | varchar(10) | `acostado` (longitud) o `de_pie` (estatura) |
 | z_peso_edad, z_talla_edad, z_peso_talla | decimal(4,2) | Puntaje Z de la OMS; null si no hay tablas importadas |
+| proximo_control | date | Etapa 15. Nullable; índice (centro_id, proximo_control) |
 | observaciones 🔒 | text | |
 | created_at, updated_at | timestamp | |
 
@@ -491,6 +498,19 @@ Tablas LMS de los patrones de crecimiento de la OMS, importadas con `salud:oms` 
 | l, m, s | decimal | Parámetros LMS |
 
 Auditoría (Etapa 12): crear y editar preconsultas, embarazos y controles (solo nombres de campos), `ver` (hcl_embarazos) y `ver-crecimiento` (pacientes).
+
+### Materno-infantil 🔒 — Etapa 15
+
+| Tabla | Columnas |
+|---|---|
+| `hcl_examenes_prenatales` | id, embarazo_id, centro_id, personal_id, fecha, tipo (`grupo_factor`, `hemoglobina`, `vih`, `sifilis`, `glucemia`, `orina`, `hepatitis_b`, `otro`), resultado 🔒, alterado (boolean), timestamps |
+| `hcl_partos` | id, embarazo_id (único), centro_id, personal_id (quien lo registró), fecha_hora, edad_gestacional (días), tipo (`vaginal`, `cesarea`), lugar (`este_centro`, `otro_establecimiento`, `domicilio`, `en_camino`), atendido_por (`medico`, `enfermeria`, `partera`, `familiar`, `otro`), complicado, complicaciones 🔒, timestamps |
+| `hcl_recien_nacidos` | id, parto_id (FK, cascada), paciente_id (nullable: el paciente creado si nació vivo), orden (único por parto), sexo, vivo, peso_gramos, talla, perimetro_cefalico, apgar_1, apgar_5, observaciones 🔒, timestamps |
+| `hcl_controles_puerperio` | id, embarazo_id, centro_id, personal_id, fecha, numero (único por embarazo), dias_posparto, presion_sistolica, presion_diastolica, temperatura, involucion_normal, loquios_normales, lactancia_exclusiva (nullable), anticoncepcion (`ninguno`, `condon`, `oral`, `inyectable`, `diu`, `implante`, `ligadura`, `mela`, `otro`), hierro, observaciones 🔒, proximo_control, timestamps |
+| `hcl_suplementos_esquema` | id (autoincremental), suplemento (`VITA`, `CHISPITAS`, `HIERRO`…), nombre, dosis (única por suplemento), etiqueta, cantidad, edad_dias, edad_maxima_dias (nullable), orden, timestamps. Se carga con `salud:suplementos` |
+| `hcl_suplementos` | id, centro_id, paciente_id, personal_id, fecha, suplemento, dosis, edad_dias, timestamps. Única (paciente_id, suplemento, dosis) |
+
+Auditoría (Etapa 15): crear y editar exámenes, partos, recién nacidos, controles de puerperio y entregas de suplementos (solo nombres de campos).
 
 ### `hcl_atenciones_enfermeria` 🔒 — Etapa 18
 Lo que enfermería hace sin médico (curación, inyectable, nebulización…). Su autor la corrige el mismo día; después solo se aclara.

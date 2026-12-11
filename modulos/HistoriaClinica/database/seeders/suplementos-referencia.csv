@@ -1,0 +1,15 @@
+suplemento;nombre;dosis;etiqueta;cantidad;edad_dias;edad_maxima_dias
+VITA;Vitamina A;1;6 meses;100 000 UI (una cápsula);183;364
+VITA;Vitamina A;2;12 meses;200 000 UI (una cápsula);365;546
+VITA;Vitamina A;3;18 meses;200 000 UI (una cápsula);547;729
+VITA;Vitamina A;4;24 meses;200 000 UI (una cápsula);730;912
+VITA;Vitamina A;5;30 meses;200 000 UI (una cápsula);913;1094
+VITA;Vitamina A;6;36 meses;200 000 UI (una cápsula);1095;1277
+VITA;Vitamina A;7;42 meses;200 000 UI (una cápsula);1278;1460
+VITA;Vitamina A;8;48 meses;200 000 UI (una cápsula);1461;1642
+VITA;Vitamina A;9;54 meses;200 000 UI (una cápsula);1643;1825
+CHISPITAS;Micronutrientes en polvo (chispitas);1;6 a 11 meses;60 sobres, uno al día;183;364
+CHISPITAS;Micronutrientes en polvo (chispitas);2;12 a 23 meses;60 sobres, uno al día;365;729
+HIERRO;Hierro (jarabe);1;2 años;Un frasco;730;1094
+HIERRO;Hierro (jarabe);2;3 años;Un frasco;1095;1460
+HIERRO;Hierro (jarabe);3;4 años;Un frasco;1461;1825

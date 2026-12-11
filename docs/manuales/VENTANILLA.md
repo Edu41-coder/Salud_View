@@ -16,6 +16,8 @@ Para el personal de admisión. Ingresa con tu usuario y contraseña desde el nav
 
 El ticket y la pantalla de la sala muestran solo el número y el consultorio, **nunca el nombre**.
 
+**Recién nacidos:** cuando enfermería registra un parto, el bebé queda como paciente con el nombre «Recién nacido», los apellidos de la madre y un código temporal `SD-…`. Cuando la familia traiga su nombre (o su certificado de nacimiento), búscalo por el código o por los apellidos y completa sus datos en **Pacientes → Editar**.
+
 Si la persona se va antes de ser llamada: en la lista **Turnos emitidos hoy**, **Cancelar**. La ficha vuelve a quedar libre.
 
 ## Validar una cita con QR (reservada por internet o por teléfono)

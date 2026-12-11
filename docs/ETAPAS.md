@@ -24,7 +24,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 12 | Historia Clínica v2 | Preconsulta de enfermería, control prenatal y crecimiento del niño con puntaje Z de la OMS; rol enfermería | ✅ |
 | 13 | Historia Clínica v3 | Tres módulos opcionales: odontograma con CPO-D/ceo-d, carnet de vacunas (PAI) compartido en la red y referencia y contrarreferencia entre centros | ✅ |
 | 14 | Avisos por SMS o WhatsApp | Confirmación y recordatorio de fichas, «faltan 3 turnos» y vacunas pendientes, con consentimiento, en una cola que funciona sin internet | ✅ |
-| 15 | Historia Clínica v4: materno-infantil | Carnet perinatal (CLAP) con parto y puerperio, suplementos del menor de 5 años y próximos controles | ⬜ |
+| 15 | Historia Clínica v4: materno-infantil | Carnet perinatal (CLAP) con parto y puerperio, suplementos del menor de 5 años y próximos controles | ✅ |
 | 16 | Reserva por promotor de salud | El promotor de una comunidad saca fichas para sus vecinos desde su celular | ⬜ |
 | 17 | Idiomas originarios | Portal, ticket, pantalla y avisos en quechua, aymara y guaraní | ⬜ |
 | 18 | Atención de enfermería | Atenciones propias de enfermería (curaciones, inyectables, nebulizaciones…) con sus reportes, y la cola del día para la preconsulta | ✅ |
@@ -52,6 +52,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ terminado
 | 13 | Vacunas | `vac_esquema`, `vac_dosis` |
 | 13 | Referencias | `ref_referencias`, `ref_contrarreferencias` |
 | 14 | Núcleo | `notificaciones`; `pacientes.acepta_avisos` |
+| 15 | Historia Clínica | `hcl_examenes_prenatales`, `hcl_partos`, `hcl_recien_nacidos`, `hcl_controles_puerperio`, `hcl_suplementos_esquema`, `hcl_suplementos`; `hcl_embarazos` (peso previo, talla, planeado) y `proximo_control` en los controles prenatales y de crecimiento |
 | 18 | Historia Clínica | `hcl_atenciones_enfermeria`, `hcl_enfermeria_procedimientos`, `hcl_enfermeria_medicamentos`, `hcl_enfermeria_aclaraciones` |
 
 Las tablas se crean con **migraciones** de Laravel en la etapa que las necesita, pero el mapa completo y sus relaciones se documentan desde la Etapa 0 en `docs/MODELO_DATOS.md`.
@@ -539,6 +540,40 @@ Pendiente:
 
 ---
 
+## Etapa 15 — Historia Clínica v4: materno-infantil ✅
+
+**Objetivo:** completar el seguimiento de la madre y el niño que empezó en la Etapa 12: carnet perinatal, parto, recién nacido, puerperio, suplementos y el próximo control, con la lista de quién no volvió y un aviso el día antes.
+
+**Resultado (2026-12-10):** 258 pruebas en verde (1921 aserciones), 9 de ellas nuevas en `MaternoInfantilTest`.
+
+Hecho:
+
+- **Carnet perinatal (CLAP):** peso previo, talla de la madre (IMC previo) y embarazo planeado en la captación; **exámenes de la embarazada** (`hcl_examenes_prenatales`: grupo y factor, hemoglobina, VIH, sífilis, glucemia, orina, hepatitis B, otro) con el resultado **cifrado** y la marca «alterado». Las vacunas de la embarazada (dT, influenza) siguen en el módulo Vacunas.
+- **Parto** (`Services/Partos`, `hcl_partos` y `hcl_recien_nacidos`): fecha y hora, edad gestacional, vía, lugar (este centro, otro establecimiento, domicilio, en el camino), quién lo atendió y complicaciones; uno o más recién nacidos con sexo, vivo o muerto, peso, talla, perímetro cefálico y Apgar. Registrar el parto **cierra el embarazo** (parto o cesárea).
+- **Recién nacido como paciente:** cada nacido vivo se registra solo, con código temporal `SD-…`, el nombre «Recién nacido», los apellidos de la madre y su celular, domicilio, idioma y consentimiento de avisos; con peso y talla queda además su **primer control de crecimiento** (puntaje Z al nacer). La ventanilla completa el nombre después.
+- **Puerperio** (`hcl_controles_puerperio`): controles en los 42 días después del parto (`historia.puerperio_dias`), con días posparto, presión, temperatura, involución uterina, loquios, lactancia materna exclusiva, método anticonceptivo elegido, sulfato ferroso y próximo control.
+- **Suplementos del menor de 5 años** (`Services/Suplementos`): esquema en `hcl_suplementos_esquema`, importado con `salud:suplementos` (el CSV que viene, con vitamina A, chispitas y hierro, es **de referencia** y `salud:verificar` lo recuerda); estado de cada dosis (entregada, le toca, próxima, ya pasó la edad) y registro de entregas, una por dosis.
+- **Próximo control** en los controles prenatales, de crecimiento y de puerperio. En los dos primeros se **sugiere** según la edad (`historia.proximo_control`, a revisar con la norma) y el personal lo cambia.
+- **Seguimiento materno-infantil** (`/historia/seguimiento`, `Services/Seguimiento`): controles vencidos, puérperas sin control y suplementos que tocan, con el celular para buscar a la familia.
+- **Aviso el día antes** del próximo control (`Services/RecordatorioControles`, `salud:recordar-controles` a las 09:00, solo en el centro y a quien aceptó avisos): el texto dice «un control de salud», sin revelar un embarazo ni el nombre.
+- **Reporte «Programas materno-infantiles»** (antes «Control prenatal y crecimiento»): suma exámenes realizados y alterados, partos por vía, lugar y quién atendió, nacidos vivos y muertos, bajo peso al nacer, Apgar bajo, controles de puerperio (primeros, en la primera semana, lactancia exclusiva, método elegido) y entregas de suplementos; CSV y consolidado municipal.
+- Datos de demostración (exámenes de Lucía, parto de Noemí con su recién nacida y control de puerperio, suplementos de Mateo y Valentina), pruebas (`MaternoInfantilTest`, `PantallasTest`), manuales de enfermería, historia clínica, ventanilla y administrador, guía de instalación, modelo de datos y CLAUDE.md actualizados.
+
+Decisiones:
+
+- **Todo dentro de Historia Clínica:** el parto y el puerperio son parte del mismo embarazo; los suplementos, del crecimiento del niño.
+- **Esquema de suplementos y plazos de control de referencia**, como el esquema del PAI: el sistema no inventa la norma; se revisa con el SEDES y se reemplaza sin tocar el código.
+- **El recién nacido usa los datos de contacto de la madre** (incluido su consentimiento de avisos), porque el celular es el de la familia.
+- **Aviso sin datos clínicos:** «un control de salud», para no revelar un embarazo a quien vea el celular.
+
+Pendiente:
+
+- [ ] Revisar con enfermería del piloto el formulario CLAP que usan y los indicadores del SNIS (y ajustar exámenes, plazos y reporte).
+- [ ] Revisar el esquema de suplementos con el programa de nutrición del SEDES.
+- [ ] Partograma y atención del parto en el centro (hoy se registra el resultado, no el trabajo de parto).
+
+---
+
 ## Etapa 18 — Atención de enfermería ✅
 
 **Objetivo:** que lo que enfermería hace sin médico (curaciones, inyectables, nebulizaciones…) quede registrado y cuente en los reportes, y que enfermería tenga en Citas la cola del día para tomar la preconsulta. Se adelantó a las etapas 15 a 17 porque enfermería entraba a Citas y no tenía ninguna pantalla.
@@ -580,7 +615,7 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 | Módulo | Estado | Etapas |
 |---|---|---|
 | Citas (`cit_`) | ✅ Completo; piloto en campo pendiente | 1–7 |
-| Historia Clínica (`hcl_`) | ✅ Segunda versión (enfermería, prenatal, crecimiento) y atención de enfermería | 8, 12, 18 |
+| Historia Clínica (`hcl_`) | ✅ Cuarta versión (enfermería, materno-infantil completo, atención de enfermería) | 8, 12, 15, 18 |
 | Farmacia (`far_`) | ✅ Primera versión | 9 |
 | Reportes SNIS (en cada módulo) | ✅ Primera versión | 10 |
 | Consolidado municipal (central) | ✅ Primera versión | 11 |
@@ -592,17 +627,6 @@ Citas ──CitaAtendida──► HistoriaClinica ──RecetaEmitida──► F
 ## Etapas que quedan
 
 Propuestas a partir de lo pendiente de las etapas anteriores. El orden se puede cambiar; antes de empezar cada una se confirma su alcance. El piloto en campo (Etapa 7) sigue abierto en paralelo.
-
-### Etapa 15 — Historia Clínica v4: materno-infantil ⬜
-
-**Objetivo:** completar el seguimiento de la madre y el niño que empezó en la Etapa 12.
-
-- **Carnet perinatal (CLAP/OPS)** completo: antecedentes, controles con todos sus campos, exámenes (grupo y factor, hemoglobina, VIH, sífilis, glucemia, orina) y vacunas de la embarazada (dT, influenza; con el módulo Vacunas si está activo).
-- **Parto y puerperio:** registro del parto (fecha, tipo, establecimiento, quién lo atendió, complicaciones), datos del recién nacido (peso, talla, Apgar, edad gestacional) que lo registran como paciente, y controles de puerperio.
-- **Suplementos del menor de 5 años:** hierro, vitamina A y micronutrientes (chispitas), con su esquema por edad y el reporte para el SNIS. Como el esquema del PAI, se importa y no se inventa.
-- **Próximo control:** fecha sugerida en el control prenatal, de crecimiento y de vacunas; lista de faltantes y aviso por SMS o WhatsApp (Etapa 14) si el paciente lo aceptó.
-- **Reportes:** partos, puerperio y suplementos en el reporte de programas y en el consolidado municipal.
-- Antes de empezar: revisar con enfermería del piloto el formulario CLAP que usan y los indicadores del SNIS.
 
 ### Etapa 16 — Reserva por promotor de salud ⬜
 

@@ -53,6 +53,9 @@ class ControlesCrecimiento
             'medicion' => $medicion,
             'perimetro_cefalico' => $datos['perimetro_cefalico'] ?? null,
             'observaciones' => $datos['observaciones'] ?? null,
+            'proximo_control' => filled($datos['proximo_control'] ?? null)
+                ? $datos['proximo_control']
+                : ($edad < self::EDAD_MAXIMA_DIAS ? ProximoControl::sugerir(ProximoControl::CRECIMIENTO, $edad, $fecha) : null),
             ...$this->puntajes($paciente, $edad, $peso, $talla, $medicion),
         ]);
     }

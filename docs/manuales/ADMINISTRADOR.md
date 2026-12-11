@@ -67,6 +67,8 @@ Si el técnico activó los avisos (ver la [guía de instalación](../INSTALACION
 - Cuántos avisos salieron, cuántos esperan, cuántos no se pudieron enviar, vencieron o se cancelaron en los últimos 30 días, por tipo.
 - Los últimos avisos con su estado y, si falló, el tipo de error (por ejemplo `http-401`: clave del canal equivocada; `ConnectionException`: el celular de los SMS o internet no responde).
 
+Los tipos de aviso son: confirmación y recordatorio de fichas, «faltan pocos turnos», vacunas pendientes y **controles materno-infantiles** (el día antes del próximo control prenatal, de puerperio o de crecimiento; el texto solo dice «un control de salud»).
+
 Nunca muestra números ni textos: se borran al enviar. Solo reciben avisos los pacientes que **aceptaron** (casilla en la ficha del paciente). Si muchos avisos quedan «Por enviar», revisa que el celular de los SMS esté encendido, con saldo y en el Wi-Fi, y que las tareas programadas estén corriendo (`salud:verificar`).
 
 ## Seguridad

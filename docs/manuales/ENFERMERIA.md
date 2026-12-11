@@ -2,7 +2,7 @@
 
 Para las licenciadas, licenciados y auxiliares de enfermería del centro. Entra a **Historia clínica** desde el inicio. Tu cuenta tiene que tener el rol **enfermería** y estar vinculada a tu ficha de **Personal** (lo hace el administrador del centro).
 
-Desde la historia clínica registras la **preconsulta**, la **atención de enfermería** (curaciones, inyectables, nebulizaciones…), el **control prenatal** y el **control de crecimiento** del menor de 5 años. En **Citas** tienes la **cola para enfermería**, con los pacientes que esperan en cada consultorio. Las consultas médicas las escriben y las leen solo los médicos: tú no las ves.
+Desde la historia clínica registras la **preconsulta**, la **atención de enfermería** (curaciones, inyectables, nebulizaciones…), el **control prenatal** con sus exámenes, el **parto** y el **puerperio**, el **control de crecimiento** y los **suplementos** del menor de 5 años. En **Seguimiento materno-infantil** ves a quién le toca volver. En **Citas** tienes la **cola para enfermería**, con los pacientes que esperan en cada consultorio. Las consultas médicas las escriben y las leen solo los médicos: tú no las ves.
 
 Si el centro usa los módulos de **vacunas**, **odontología** o **referencias**, la historia del paciente muestra arriba los botones **Carnet de vacunas**, **Odontograma** y **Referir**. Ver los manuales de [vacunas](VACUNAS.md), [odontología](ODONTOLOGIA.md) y [referencias](REFERENCIAS.md).
 
@@ -51,11 +51,24 @@ En la historia de una paciente aparece la tarjeta **Control prenatal**.
 1. **Captar embarazo**.
 2. **FUM** (fecha de la última menstruación). La fecha probable de parto se calcula sola (FUM + 280 días). Si no conoce la FUM, o si la ecografía la corrige, escribe la **FPP**.
 3. **Fórmula obstétrica** contando este embarazo: gestas, partos, cesáreas y abortos.
-4. **Riesgo** (bajo o alto) y los **factores de riesgo** (adolescente, cesárea anterior, hipertensión, anemia…).
+4. **Datos de la madre** del carnet perinatal: peso antes del embarazo, talla y si el embarazo fue planeado (el IMC previo se calcula solo).
+5. **Riesgo** (bajo o alto) y los **factores de riesgo** (adolescente, cesárea anterior, hipertensión, anemia…).
 
 **Cada control:** abre el embarazo desde la tarjeta y llena **Nuevo control**: fecha, peso, presión, altura uterina, frecuencia cardiaca fetal, presentación, movimientos fetales, edema y si entregaste **sulfato ferroso**. El número de control (1.º, 2.º…) y la **edad gestacional** se calculan solos. Una presión de 140/90 o más se marca en rojo.
 
-**Cerrar el embarazo:** al final, con el desenlace (parto, cesárea, aborto, referida u otro) y la fecha. Después ya no se agregan controles y se puede captar un embarazo nuevo.
+**Próximo control:** el formulario trae una fecha sugerida según la edad gestacional (cada 4 semanas hasta la semana 28, cada 2 hasta la 36 y después cada semana, sin pasar la fecha probable de parto). Cámbiala si acordaste otra con la paciente. Si la paciente aceptó avisos, le llega un SMS o WhatsApp el día antes, que solo dice que tiene «un control de salud» (no menciona el embarazo).
+
+**Exámenes:** en **Registrar examen** elige el examen (grupo y factor, hemoglobina, VIH, sífilis, glucemia, orina, hepatitis B u otro), la fecha y el resultado tal como sale («O Rh+», «11,2 g/dl», «no reactivo»). Marca **Resultado alterado** si es reactivo, hay anemia o la glucemia está alta: se ve en rojo y cuenta en el reporte. El resultado se guarda cifrado.
+
+**Registrar el parto:** cuando la paciente dio a luz (en el centro, en otro establecimiento, en su casa o en el camino), llena **Registrar el parto**: fecha y hora, vía (vaginal o cesárea), lugar, quién lo atendió y si hubo complicaciones; y por cada recién nacido, sexo, si nació vivo, peso en gramos, talla, perímetro cefálico y Apgar (marca **Parto gemelar** para el segundo). Al guardar:
+
+- el embarazo se cierra como parto o cesárea;
+- cada recién nacido vivo queda registrado como **paciente nuevo**, con el nombre «Recién nacido», los apellidos de la madre y un **código temporal** `SD-…`; usa también el celular, el domicilio y el consentimiento de avisos de la madre. Pide en ventanilla que completen su nombre cuando lo tenga;
+- si anotaste su peso y su talla, queda su **primer control de crecimiento** (al nacer), con su próximo control.
+
+**Cerrar sin parto:** si el embarazo terminó en aborto, la paciente fue referida a otro establecimiento u otro motivo, usa **Cerrar sin parto** con el motivo y la fecha.
+
+**Puerperio:** después del parto, y durante 42 días, el embarazo muestra **Nuevo control de puerperio**: presión, temperatura, involución uterina, loquios, lactancia materna exclusiva, el método anticonceptivo que eligió, si entregaste sulfato ferroso y el próximo control. Los días desde el parto se cuentan solos. En la historia, la tarjeta muestra «en puerperio».
 
 ## Crecimiento del menor de 5 años
 
@@ -76,9 +89,27 @@ Lo que está en ámbar o rojo necesita atención. Las **gráficas** muestran las
 
 Si aparece el aviso «Las tablas de la OMS no están cargadas», el control se guarda igual, pero sin puntaje ni curvas: avisa al técnico para que las importe.
 
+**Próximo control:** si lo dejas vacío, el sistema pone uno según la edad (cada mes hasta el año, cada 2 meses hasta los 2 años y cada 6 meses después). Como en el control prenatal, la familia recibe un aviso el día antes si lo aceptó.
+
+## Suplementos del menor de 5 años
+
+En la tarjeta **Crecimiento** → **Suplementos** ves el esquema del niño (vitamina A, micronutrientes o «chispitas» y hierro), con cada dosis como **Entregada**, **Le toca**, **Próxima** o **Ya pasó la edad**. Para registrar una entrega elige la dosis que le toca, la fecha y **Registrar entrega**. Una dosis no se registra dos veces.
+
+El esquema que trae el sistema es **de referencia**: el administrador debe revisarlo con el programa de nutrición del SEDES (ver la [guía de instalación](../INSTALACION.md)).
+
+## Seguimiento materno-infantil
+
+En el inicio de la historia clínica, **Seguimiento materno-infantil** lista a quién buscar:
+
+- embarazadas y niños cuyo **próximo control ya pasó** sin que volvieran;
+- **puérperas** sin control desde el parto (o con su próximo control vencido);
+- niños a los que **les toca un suplemento**.
+
+Se puede filtrar por tipo. La fecha en rojo indica más de 2 semanas de atraso. Muestra el celular para llamar o para que el promotor los visite; es una pantalla con nombres: no la dejes a la vista.
+
 ## Reportes
 
-En **Reportes → Control prenatal y crecimiento**: controles prenatales, primeros controles y cuántos antes del 5.º mes, embarazadas con 4.º control, sulfato ferroso, alto riesgo y edad de la madre; controles de crecimiento nuevos (el primero del año del niño) y repetidos por edad, y el estado nutricional. Solo cifras, sin nombres. **Descargar para Excel (CSV)** para copiarlo al formulario del SNIS.
+En **Reportes → Programas materno-infantiles**: controles prenatales, primeros controles y cuántos antes del 5.º mes, embarazadas con 4.º control, sulfato ferroso, alto riesgo y edad de la madre; exámenes realizados y alterados; partos por vía, lugar y quién los atendió, nacidos vivos y muertos, bajo peso al nacer y Apgar bajo; controles de puerperio (primeros, en la primera semana, lactancia exclusiva, método anticonceptivo); controles de crecimiento nuevos (el primero del año del niño) y repetidos por edad, el estado nutricional y los suplementos entregados. Solo cifras, sin nombres. **Descargar para Excel (CSV)** para copiarlo al formulario del SNIS.
 
 En **Reportes → Atención de enfermería**: atenciones nuevas (la primera del año del paciente) y repetidas por grupo de edad y sexo, cuántas veces se hizo cada procedimiento y cuántas atenciones pidieron medicamentos a la farmacia.
 

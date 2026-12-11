@@ -18,13 +18,14 @@ class ControlCrecimiento extends Model
 
     protected $fillable = [
         'centro_id', 'paciente_id', 'personal_id', 'fecha', 'edad_dias', 'peso', 'talla', 'medicion',
-        'perimetro_cefalico', 'z_peso_edad', 'z_talla_edad', 'z_peso_talla', 'observaciones',
+        'perimetro_cefalico', 'z_peso_edad', 'z_talla_edad', 'z_peso_talla', 'observaciones', 'proximo_control',
     ];
 
     protected function casts(): array
     {
         return [
             'fecha' => 'date',
+            'proximo_control' => 'date',
             'peso' => 'decimal:2',
             'talla' => 'decimal:1',
             'perimetro_cefalico' => 'decimal:1',

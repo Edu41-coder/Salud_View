@@ -18,13 +18,14 @@ class ControlPrenatal extends Model
     protected $fillable = [
         'embarazo_id', 'centro_id', 'personal_id', 'fecha', 'numero', 'edad_gestacional', 'peso',
         'presion_sistolica', 'presion_diastolica', 'altura_uterina', 'fcf', 'presentacion',
-        'movimientos_fetales', 'edema', 'hierro', 'observaciones',
+        'movimientos_fetales', 'edema', 'hierro', 'observaciones', 'proximo_control',
     ];
 
     protected function casts(): array
     {
         return [
             'fecha' => 'date',
+            'proximo_control' => 'date',
             'peso' => 'decimal:2',
             'presentacion' => Presentacion::class,
             'movimientos_fetales' => 'boolean',
